@@ -74,11 +74,13 @@ body:has(.report) header { justify-content: flex-end; }
 /* The first view: the road at night. All places are given in pixels of the picture, times --px. */
 
 .night { background: var(--night); color: var(--light); }
-.intro { --height: max(100svh, 34rem); --px: max(100vw / 1600, var(--height) / 900); --y: calc((var(--height) - 900 * var(--px)) / 2); --hills: 362; --sky-mask: url(/ride/sky/wide/0000.webp); position: relative; height: var(--height); overflow: hidden; }
+.intro { --height: max(100svh, 34rem); --px: max(100vw / 1600, var(--height) / 900); --x: min(0px, max((100vw - 1600 * var(--px)) / 2, 1rem - 47 * var(--px))); --y: calc((var(--height) - 900 * var(--px)) / 2); --free: 328; --sky-mask: url(/ride/sky/wide/0000.webp) var(--x) var(--y) / calc(1600 * var(--px)) auto no-repeat; position: relative; height: var(--height); overflow: hidden; }
 .ride .intro { --height: 100vh; }
-.intro picture, .intro img, .ride-stage picture, .ride-stage picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sky { position: absolute; inset: 0; -webkit-mask: var(--sky-mask) center / cover no-repeat; mask: var(--sky-mask) center / cover no-repeat; }
-.sky h1 { position: absolute; inset: 0 0 auto; display: flex; justify-content: center; align-items: flex-end; gap: 0.22em; height: calc(var(--y) + var(--hills) * var(--px)); font-size: min(15vw, (var(--y) + var(--hills) * var(--px) - 4rem) / 0.9); font-weight: 900; line-height: 0.95; letter-spacing: -0.045em; white-space: nowrap; }
+.intro picture, .intro img, .ride-stage picture, .ride-stage picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--x) 50%; }
+.sky { position: absolute; inset: 0; -webkit-mask: var(--sky-mask); mask: var(--sky-mask); }
+/* Down to the line --free the sky is free of hills and trees where the j can stand, so its hook stays whole.
+   In a wide window the name begins at the left, and the j ends before the power pole and the tree behind it. */
+.sky h1 { position: absolute; inset: 0 auto auto var(--side); display: flex; align-items: flex-end; gap: 0.22em; height: calc(var(--y) + var(--free) * var(--px)); font-size: min(184 * var(--px), (100vw - 2 * var(--side)) / 6.1, (var(--y) + var(--free) * var(--px) - 4rem) / 0.9); font-weight: 900; line-height: 0.95; letter-spacing: -0.045em; white-space: nowrap; }
 .opening { position: absolute; right: var(--side); bottom: 5.5rem; width: 26rem; max-width: calc(100% - 2 * var(--side)); }
 .opening::before { content: ''; position: absolute; z-index: -1; inset: -9rem calc(-1 * var(--side)) -5.5rem -14rem; background: radial-gradient(closest-side at 62% 55%, rgb(12 17 33 / 0.88), rgb(12 17 33 / 0)); }
 .intro .opening { z-index: 1; }
@@ -86,10 +88,14 @@ body:has(.report) header { justify-content: flex-end; }
 .night a:not(.main) { color: inherit; }
 .night :focus-visible { outline-color: var(--light); }
 @media (orientation: portrait) {
-  .intro { --px: max(100vw / 720, var(--height) / 1480); --y: calc((var(--height) - 1480 * var(--px)) / 2); --hills: 500; --sky-mask: url(/ride/sky/tall/0000.webp); }
-  .sky h1 { flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; font-size: min(29vw, (var(--y) + var(--hills) * var(--px) - 4rem) / 1.72); line-height: 0.82; }
+  .intro { --px: max(100vw / 720, var(--height) / 1480); --x: min(0px, max((100vw - 720 * var(--px)) / 2, 1rem - 40 * var(--px))); --y: calc((var(--height) - 1480 * var(--px)) / 2); --free: 458; --sky-mask: url(/ride/sky/tall/0000.webp) var(--x) var(--y) / calc(720 * var(--px)) auto no-repeat; }
+  .sky h1 { inset-inline: 0; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; height: calc(var(--y) + var(--free) * var(--px) - 0.06em); font-size: min(29vw, (var(--y) + var(--free) * var(--px) - 3.25rem) / 1.74); line-height: 0.82; }
   .opening { inset-inline: var(--side); bottom: 1.5rem; width: auto; }
   .opening::before { inset: -5rem calc(-1 * var(--side)) -1.5rem; background: linear-gradient(transparent, rgb(12 17 33 / 0.85) 5rem); }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 13 / 20) {
+  .intro { --free: 430; }
+  .sky h1 { flex-direction: row; align-items: flex-end; justify-content: center; gap: 0.22em; height: calc(var(--y) + var(--free) * var(--px)); font-size: min(14.8vw, (var(--y) + var(--free) * var(--px) - 3.25rem) / 0.95); line-height: 0.95; }
 }
 
 /* The four large projects as they stand in the HTML: a recording with its cue sheet, and the text. */

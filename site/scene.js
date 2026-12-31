@@ -27,7 +27,7 @@ export function place(element, set, sign, width, height) {
   const scale = Math.max(width / set.width, height / set.height);
   const start = (size, full, first) => Math.min(0, Math.max((size - full * scale) / 2, rim - first * scale));
   const box = { scale, x: start(width, set.width, sign.left), y: start(height, set.height, sign.top) };
-  const lengths = { '--sign-left': sign.left * scale + box.x, '--sign-right': sign.right * scale + box.x, '--sign-bottom': sign.bottom * scale + box.y, '--px': scale, '--y': box.y };
+  const lengths = { '--sign-left': sign.left * scale + box.x, '--sign-right': sign.right * scale + box.x, '--sign-bottom': sign.bottom * scale + box.y, '--px': scale, '--x': box.x, '--y': box.y };
   for (const [name, value] of Object.entries(lengths)) element.style.setProperty(name, `${value}px`);
   return box;
 }

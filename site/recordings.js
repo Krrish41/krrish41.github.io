@@ -63,6 +63,7 @@ for (const { block, video, cues } of blocks) {
   video.addEventListener('play', () => {
     if (video.paused) return; // the event comes late, another one plays by now
     state.stopped = false;
+    if (state.shown === false) return pauseByItself(video); // it comes late, too, and the visitor has gone on to the next stop
     chosen = video;
     for (const other of blocks) if (other.video !== video) pauseByItself(other.video);
   });
@@ -118,9 +119,11 @@ export function ownButton(video) {
 export function takeOver(video) {
   if (!plays.has(video)) return () => {}; // only a still picture
   observer.unobserve(video);
+  const state = plays.get(video);
   const show = visible => {
+    state.shown = visible === null ? null : Boolean(visible);
     if (visible === null) return observer.observe(video);
-    plays.get(video).visible = visible ? 1 : 0;
+    state.visible = visible ? 1 : 0;
     playMostVisible();
   };
   show(false);

@@ -68,32 +68,53 @@ test('only the recording of the present stop plays, and only its text can be see
   await close();
 });
 
-test('both words of the name can be read in the sky, in a wide window and on a phone', async () => {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+test('the name can be read in the sky in every window, also the hook of the j', async () => {
+  for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [1100, 700], [1366, 650], [1440, 900], [1920, 1080]]) {
     const { page, errors, close } = await open(width, height);
     await page.waitForSelector('.intro[data-drawn]', { state: 'attached' });
     await page.waitForTimeout(500);
-    // The share of light points in the picture where each word stands: letters, not only sky.
-    const letters = await page.evaluate(() => {
+    // Hills, trees and wires hide parts of the letters. This draws each word again and counts how much of it is light on the page.
+    const seen = await page.evaluate(() => {
       const canvas = document.querySelector('.ride-stage canvas');
       const sharp = canvas.width / canvas.clientWidth;
-      return [...document.querySelectorAll('.intro h1 span')].map(span => {
-        const box = span.getBoundingClientRect();
-        const { data } = canvas.getContext('2d').getImageData(box.left * sharp, box.top * sharp, box.width * sharp, box.height * sharp);
-        let count = 0;
-        for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 390) count++;
-        return count / (data.length / 4);
-      });
+      const heading = document.querySelector('.intro h1');
+      const { fontWeight, fontSize, fontFamily, letterSpacing } = getComputedStyle(heading);
+      const layer = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d');
+      const page = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      const share = (text, rect, onlyBelow) => {
+        layer.setTransform(1, 0, 0, 1, 0, 0);
+        layer.clearRect(0, 0, canvas.width, canvas.height);
+        layer.setTransform(sharp, 0, 0, sharp, 0, 0);
+        layer.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        layer.letterSpacing = letterSpacing;
+        const size = layer.measureText(text);
+        const line = rect.top + (rect.height - size.fontBoundingBoxAscent - size.fontBoundingBoxDescent) / 2 + size.fontBoundingBoxAscent;
+        layer.fillText(text, rect.left, line);
+        const { data } = layer.getImageData(0, 0, canvas.width, canvas.height);
+        let all = 0;
+        let light = 0;
+        for (let i = onlyBelow ? Math.ceil(line * sharp + 2) * canvas.width * 4 : 0; i < data.length; i += 4) {
+          if (data[i + 3] < 250) continue;
+          all++;
+          if (page[i] + page[i + 1] + page[i + 2] > 390) light++;
+        }
+        return light / all;
+      };
+      const [first, last] = heading.querySelectorAll('span');
+      const j = document.createRange();
+      j.setStart(last.firstChild, 3);
+      j.setEnd(last.firstChild, 4);
+      return { first: share(first.textContent, first.getBoundingClientRect()), last: share(last.textContent, last.getBoundingClientRect()), hook: share('j', j.getBoundingClientRect(), true) };
     });
-    assert.equal(letters.length, 2);
-    for (const share of letters) assert.ok(share > 0.2, `letters at ${width} px: ${letters.map(share => share.toFixed(2))}`);
+    const found = `${width} x ${height}: ${JSON.stringify(seen)}`;
+    assert.ok(seen.first > 0.9 && seen.last > 0.9, found);
+    assert.ok(seen.hook > 0.97, found);
     await page.evaluate(() => scrollTo(0, 60)); // now the other masks are loaded, none may be missing
     await page.waitForTimeout(800);
     assert.deepEqual(errors, []);
     await close();
   }
 });
-
 test('the lamp follows the pointer, and lamp and name are gone at the first stop', async () => {
   const { page, errors, close } = await open(1440, 900);
   await page.waitForSelector('.intro[data-drawn]', { state: 'attached' });
@@ -171,6 +192,36 @@ test('the list of stops, the cue sheet and pause work with the keyboard', async 
   await playsAt(page, 3);
   assert.ok(await page.evaluate(() => document.activeElement.closest('#bds-vault') !== null));
   await close();
+});
+
+test('a video that reports its start late does not stop the one at the next stop', async () => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', { value: undefined });
+    // As on a slow computer: the page hears half a second later that a video plays.
+    const real = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, listener, options) {
+      const late = type === 'play' && this instanceof HTMLVideoElement ? event => setTimeout(() => listener.call(this, event), 500) : listener;
+      return real.call(this, type, late, options);
+    };
+  });
+  const page = await context.newPage();
+  await page.goto(`http://localhost:${port}/`);
+  await rideIsThere(page);
+  await rideTo(page, 2);
+  await playsAt(page, 2);
+  await page.waitForTimeout(700);
+  await page.locator('.ride-bar button').press('Enter');
+  await rideTo(page, 1);
+  await playsAt(page, 1);
+  await page.waitForTimeout(700);
+  await rideTo(page, 2);
+  await page.waitForTimeout(400);
+  await page.locator('.ride-bar button').press('Enter');
+  await rideTo(page, 3);
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await playing(page), [3]);
+  await context.close();
 });
 
 test('little is loaded before the first scroll', async () => {
