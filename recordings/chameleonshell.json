@@ -1,0 +1,22 @@
+{
+  "recorded": "2026-12-31",
+  "seconds": 18.3,
+  "cues": [
+    {
+      "at": 0,
+      "text": "One command goes to two fake servers"
+    },
+    {
+      "at": 4.5,
+      "text": "Left, the engine still has the job. Right, a table of fixed answers gives itself away"
+    },
+    {
+      "at": 8.6,
+      "text": "An intruder asks the cloud server for its keys and gets made-up ones"
+    },
+    {
+      "at": 13.8,
+      "text": "The step is matched to a known attack technique"
+    }
+  ]
+}

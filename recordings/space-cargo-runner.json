@@ -1,0 +1,22 @@
+{
+  "recorded": "2026-12-31",
+  "seconds": 18.7,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Start a run. No account needed"
+    },
+    {
+      "at": 2.9,
+      "text": "Steer with the arrow keys and catch the cargo"
+    },
+    {
+      "at": 9.5,
+      "text": "A hit costs hull or fuel, and it keeps getting faster"
+    },
+    {
+      "at": 16.5,
+      "text": "Pause at any moment"
+    }
+  ]
+}

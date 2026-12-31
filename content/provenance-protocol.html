@@ -1,0 +1,20 @@
+<h2>A sale must never get stuck</h2>
+<p>When somebody buys an NFT, two things have to happen together: the token goes to the buyer and the money to the seller. The contract does both in one transaction, and it holds the NFT from the moment it is listed, so a seller can't sell the same piece somewhere else in between.</p>
+<p>The hard part is the seller's wallet. A wallet can be a program that refuses money. If the contract insisted on paying, one such wallet could block every purchase of its NFT. In my contract the sale goes through anyway. The money stays in the contract under the seller's name, and only the seller can collect it.</p>
+<p>The same thinking covers the smaller cases. If two people buy at the same moment, the second purchase is refused and costs only the network fee. If the price changes while somebody is buying, the purchase is refused, so nobody pays a price that they haven't seen.</p>
+
+<h2>What I chose</h2>
+<p>The contract can't be changed after it is deployed. An upgrade key is convenient for me, but whoever has that key could take every NFT in the market. The owner can withdraw the listing fees and change the fee for new listings, and nothing else.</p>
+<p>Name and description are stored in the token itself, only the picture is on IPFS. Before, all of it was on IPFS, and a public gateway took 2 to 20 seconds for each file. Storing text on a chain is usually too expensive. On SCAI a transaction costs so little that it was the better choice.</p>
+<p>SCAI's nodes run an older version of the Ethereum software and don't know its newest instructions. So the compiler is held at an older version of the machine, called berlin, and the tests run on local chains of that same version.</p>
+
+<h2>What broke</h2>
+<p>My first contract had a mistake in the fees. When the listing fee changed, older listings could no longer be sold and the collected money could not be withdrawn. In the new one the fee belongs to the owner as soon as something is listed, and a sale never touches it. Tests cover this case, also with a fee of zero.</p>
+<p>The second one was hidden in a library. In MetaMask you can speed up or cancel a transaction that is on its way. The library that waits for the receipt missed three of five such cases for up to five minutes, and the page kept waiting for a transaction that no longer existed. I wrote my own waiting function, which follows the replacement.</p>
+
+<h2>What it doesn't do</h2>
+<ul>
+  <li>No royalties, offers or auctions. A new price means a new listing.</li>
+  <li>No outside audit. I have tests, and that is not the same thing.</li>
+  <li>No way back. Nobody can change or delete a token after it is minted, me included.</li>
+</ul>

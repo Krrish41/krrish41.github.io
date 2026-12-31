@@ -1,0 +1,22 @@
+{
+  "recorded": "2026-12-31",
+  "seconds": 17.2,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Name the piece and describe it"
+    },
+    {
+      "at": 5.6,
+      "text": "Set a price and choose a picture"
+    },
+    {
+      "at": 10.2,
+      "text": "Before anything is uploaded or paid, the site tries the transaction out"
+    },
+    {
+      "at": 14.7,
+      "text": "The test wallet is empty, so it stops here and says why"
+    }
+  ]
+}

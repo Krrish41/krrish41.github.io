@@ -1,0 +1,19 @@
+<h2>The server does not believe your score</h2>
+<p>In a browser game the player owns the computer that counts the points. If the game sends "my score is 90,000", one edited request is enough for first place. A hidden check in the game doesn't help, because the player can read and change that too.</p>
+<p>So the score is not sent at all. The browser sends the steering of the run: when the ship went left, when right. The server plays the run again with the same rules and saves the score that comes out. This takes about one millisecond for each minute of play.</p>
+<p>For that, a run has to come out the same every time. The rules are in one file that moves in steps of 1/60 of a second and never looks at the clock or at the browser's random numbers. Asteroids and cargo come from a seed that the server gave out before the run. Phaser only draws what these rules calculate, so the picture stays smooth on a fast screen and the run stays the same.</p>
+
+<h2>What I chose</h2>
+<p>Phaser draws the game and React draws the menus and the bars at the top. If React followed every frame, it would have work 60 times a second. A small Zustand store lies between them, and the game writes to it at most ten times a second.</p>
+<p>The server is on a free plan and falls asleep when nobody plays. It needs about a minute to wake up, and nobody waits a minute for an arcade game. The browser therefore keeps ten numbered tickets with seeds. You can start at once, and finished runs wait in the browser until the server answers. A run that is sent twice counts once.</p>
+
+<h2>What broke</h2>
+<p>I have no iPhone, so I let the browser tests run in WebKit, the engine of Safari, as well. The first runs there and in Firefox led to nine fixes. Sound could stay silent, an iPad was sent to a browser extension that it can't install, and a pause could end by itself. The tests now run in Chrome and WebKit before each release, and a failing test stops it.</p>
+<p>The bigger surprise came from outside. Credits can be paid out as tokens on SecureChain, and in the summer of 2026 that chain was reset to an older block. My token contract was gone. Now each signed payout is stored together with the contract it is for, so a new contract can't be confused by old signatures, and if the contract is missing, players read that and keep their credits.</p>
+
+<h2>What it doesn't do</h2>
+<ul>
+  <li>A program that plays well can still earn credits, in real time like a person. Daily limits keep that small, and large payouts wait for me.</li>
+  <li>No real iPhone has tested the game yet, only its browser engine.</li>
+  <li>This is a separate, smaller version of the game I worked on during my internship at EtherAuthority. That backend was built inside the company and is not in this repository.</li>
+</ul>
