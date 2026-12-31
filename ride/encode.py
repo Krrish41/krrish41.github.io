@@ -1,6 +1,6 @@
 """Turns rendered frames into the pictures and the manifest.json of the site.
 
-python encode.py --wide <folder> --tall <folder> --out ../site/ride [--quality 60]
+python encode.py --wide <folder> --tall <folder> --out ../site/ride [--quality 39]
 
 Each folder is the --out of scene.py. A part of the ride works, too: the frames are numbered again from 0.
 """
@@ -40,11 +40,10 @@ def main():
     parser.add_argument("--wide", type=pathlib.Path)
     parser.add_argument("--tall", type=pathlib.Path)
     parser.add_argument("--out", type=pathlib.Path, required=True)
-    parser.add_argument("--quality", type=int, default=60)
+    parser.add_argument("--quality", type=int, default=39, help="WebP quality to start with, lowered until a set is under its limit")
     args = parser.parse_args()
 
     manifest = {"sets": {}, "signs": SIGNS, "stops": {}, "corners": {}}
-    too_big = []
     for name in ("wide", "tall"):
         folder = getattr(args, name)
         if not folder:
@@ -62,23 +61,23 @@ def main():
             old.unlink()
         places, stops = Route().frames(SHOTS[name])
         length = SHOTS[name].last * 0.45
-        jobs = [(folder / f"{frame:04d}.png", target / f"{i:04d}.webp", args.quality, fade(frame, len(places), length)) for i, frame in enumerate(frames)]
         encode((folder / f"{frames[0]:04d}.png", args.out / f"poster-{name}.webp", 80, 0.0))
-        with ThreadPoolExecutor(6) as pool:
-            sizes = list(pool.map(encode, jobs))
+        for quality in range(args.quality, 20, -3):
+            jobs = [(folder / f"{frame:04d}.png", target / f"{i:04d}.webp", quality, fade(frame, len(places), length)) for i, frame in enumerate(frames)]
+            with ThreadPoolExecutor(6) as pool:
+                sizes = list(pool.map(encode, jobs))
+            if sum(sizes) / 1e6 <= LIMIT_MB[name]:
+                break
+        else:
+            sys.exit(f"{name} is over {LIMIT_MB[name]} MB even at quality {quality}")
 
         numbers = np.array(frames)
         inside = [np.flatnonzero((numbers >= a) & (numbers <= b)) for a, b in stops]
         manifest["sets"][name] = {"width": width, "height": height, "count": len(frames)}
         manifest["stops"][name] = [[int(i[0]), int(i[-1])] for i in inside if len(i)]
         manifest["corners"][name] = [corners[str(frame)] for frame in frames]
-        total = sum(sizes) / 1e6
-        print(f"{name}: {len(frames)} frames, {total:.2f} MB, largest {max(sizes) / 1000:.0f} kB")
-        if total > LIMIT_MB[name]:
-            too_big.append(f"{name} has {total:.2f} MB, the limit is {LIMIT_MB[name]} MB")
+        print(f"{name}: {len(frames)} frames, {sum(sizes) / 1e6:.2f} MB at quality {quality}, largest {max(sizes) / 1000:.0f} kB")
     (args.out / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")), "utf-8")
-    if too_big:
-        sys.exit("; ".join(too_big) + ". Use a lower --quality.")
 
 
 if __name__ == "__main__":

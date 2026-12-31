@@ -8,6 +8,7 @@ The start page scrolls along a wet road at night. The pictures of that road are 
 | `materials.py` | Asphalt with puddles, grass, reflectors, screens, haze and sky |
 | `scene.py` | Builds everything in Blender and renders the frames with Cycles |
 | `encode.py` | Makes WebP pictures and `manifest.json` out of the frames |
+| `extras.py` | Masks of the sky for the first frames, so that a title can stand behind the hills, and a still picture of the road in the morning |
 | `check_corners.py` | Compares the corners in `manifest.json` with rendered pixels |
 
 Everything in the scene is made by this code. There are no bought models and no photos. The road is invented.
@@ -20,9 +21,11 @@ You need Blender 5.3 as a Python package (`pip install bpy==5.3.1 pillow`, Pytho
 python scene.py --shot wide --out frames/wide
 python scene.py --shot tall --out frames/tall
 python encode.py --wide frames/wide --tall frames/tall --out ../site/ride
+python extras.py --out frames/extras masks
+python extras.py --out frames/extras morning
 ```
 
-`encode.py` also lets the last frames run into the background color of the page, and saves the first frame of each set as a poster.
+`encode.py` also lets the last frames run into the background color of the page, and saves the first frame of each set as a poster. It lowers the quality until the wide set has at most 7 MB and the tall one at most 2.5 MB.
 
 Frames that exist are skipped, so an interrupted run goes on where it stopped. For a quick look, use fewer pixels and samples: `--frames 40-60:5 --width 960 --samples 64`.
 
