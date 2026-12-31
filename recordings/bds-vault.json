@@ -1,0 +1,22 @@
+{
+  "recorded": "2026-12-31",
+  "seconds": 19.3,
+  "cues": [
+    {
+      "at": 0,
+      "text": "One search goes through all nine subjects"
+    },
+    {
+      "at": 4.2,
+      "text": "A topic opens with the exam answer and the page in the book"
+    },
+    {
+      "at": 8.1,
+      "text": "Hide the labels of a drawing, say them, then tap to check"
+    },
+    {
+      "at": 15.2,
+      "text": "In the light theme the drawing changes with the page"
+    }
+  ]
+}

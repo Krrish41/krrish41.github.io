@@ -72,7 +72,9 @@ const row = project => `
 
 const layout = await read('content/layout.html');
 async function page(address, { title, description, main, image = '/images/preview.png' }) {
-  const values = { title: escape(title), description: escape(description), main, url: origin + address, image: origin + image, year: String(new Date().getFullYear()) };
+  const values = { title: escape(title), description: escape(description), main, url: origin + address, image: origin + image };
+  // The home page starts with the name, so it isn't in the header there as well.
+  values.brand = address === '/' ? '<span></span>' : '<a class="name" href="/">Krrish Ranjan</a>';
   const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     if (!(key in values)) throw new Error(`layout.html asks for an unknown value: ${key}`);
     return values[key];

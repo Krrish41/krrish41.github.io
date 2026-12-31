@@ -27,7 +27,7 @@ for (const name of names) {
 
   await Promise.all([
     ffmpeg(...input, '-c:v', 'libx264', '-preset', 'slower', '-crf', String(h264), '-movflags', '+faststart', file('mp4')),
-    ffmpeg(...input, '-c:v', 'libsvtav1', '-preset', '5', '-crf', String(av1), file('webm')),
+    ffmpeg(...input, '-c:v', 'libsvtav1', '-preset', '5', '-crf', String(av1), '-g', '250', file('webm')),
   ]);
   await ffmpeg('-ss', String(recording.poster ?? seconds / 2), '-i', file('mp4'), '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', file('webp'));
   await writeFile(path.join(root, 'recordings', `${name}.json`), `${JSON.stringify({ recorded, seconds, cues }, null, 2)}\n`);

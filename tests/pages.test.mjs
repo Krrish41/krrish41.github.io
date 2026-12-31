@@ -40,10 +40,9 @@ test('recordings are 15 to 25 seconds long and small', async () => {
     const { seconds, cues } = JSON.parse(await readFile(path.join(root, 'recordings', `${id}.json`), 'utf8'));
     assert.ok(seconds >= 15 && seconds <= 25, `${id}: ${seconds} seconds`);
     assert.equal(cues[0].at, 0, id);
-    for (const type of ['mp4', 'webm']) {
-      const { size } = await stat(path.join(dist, 'videos', `${id}.${type}`));
-      assert.ok(size < 2.2 * 1024 * 1024, `${id}.${type}: ${Math.round(size / 1024)} kB`);
-    }
+    const [mp4, webm] = await Promise.all(['mp4', 'webm'].map(async type => (await stat(path.join(dist, 'videos', `${id}.${type}`))).size));
+    assert.ok(mp4 < 2.2 * 1024 * 1024, `${id}.mp4: ${Math.round(mp4 / 1024)} kB`);
+    assert.ok(webm <= mp4, `${id}.webm is larger than the MP4, but browsers take it first`);
     assert.ok((await stat(path.join(dist, 'videos', `${id}.webp`))).size < 150 * 1024, `${id}.webp`);
   }
 });

@@ -50,6 +50,26 @@ test('no page is wider than the window, from 360 to 1920 px', async () => {
   await close();
 });
 
+test('text is at least 14 px in at most six sizes, and everything to tap is at least 44 px high', async () => {
+  const sizes = new Set();
+  const { page, close } = await open('/', { viewport: { width: 360, height: 800 } });
+  for (const address of addresses) {
+    await page.goto(site + address);
+    const found = await page.evaluate(() => {
+      const texts = [...document.querySelectorAll('body *')].filter(element => [...element.childNodes].some(node => node.nodeType === 3 && node.data.trim()));
+      const targets = [...document.querySelectorAll('a, button, summary')].filter(element => !element.closest('p:not(.links)'));
+      return {
+        sizes: texts.map(element => parseFloat(getComputedStyle(element).fontSize)),
+        small: targets.filter(element => { const { width, height } = element.getBoundingClientRect(); return height < 44 || width < 44; }).map(element => element.textContent.trim()),
+      };
+    });
+    assert.deepEqual(found.small, [], address);
+    for (const size of found.sizes) sizes.add(size);
+  }
+  assert.ok(Math.min(...sizes) >= 14 && sizes.size <= 6, [...sizes].join(', '));
+  await close();
+});
+
 test('a recording plays when it is in view and loads nothing before', async () => {
   const { page, errors, close } = await open('/');
   const requests = [];

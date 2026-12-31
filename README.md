@@ -1,6 +1,6 @@
 # krrish41.github.io
 
-My portfolio: https://krrish41.github.io/. Each project has a short recording with a list of its steps next to it. The step that is playing is marked, and a click on a step jumps there.
+My portfolio: https://krrish41.github.io/. The projects have short recordings, with a list of the steps next to each one. The step that is playing is marked, and a click on a step jumps there.
 
 ![The home page with the recording of Space Cargo Runner](docs/home.png)
 
@@ -34,7 +34,7 @@ node scripts/encode.mjs chameleonshell
 
 The first line only checks that every step still works. The second one records, the third one makes an MP4, a WebM and the still picture. Set `BROWSER_CHANNEL=chrome` to use Chrome.
 
-The recordings show the real live pages. In Space Cargo Runner a script steers the ship, and requests to the game's server are held back, so that a recording creates no pilot and no score there. Provenance Protocol is shown with a test wallet that has no money and signs nothing.
+The recordings show the real live pages. ChameleonShell and the BDS vault are opened once before the recording starts, so their first loading time is not in it. In Space Cargo Runner a script steers the ship, and requests to the game's server are held back, so that a recording creates no pilot and no score there. Provenance Protocol is shown with a test wallet that has no money and signs nothing.
 
 ## Tests
 

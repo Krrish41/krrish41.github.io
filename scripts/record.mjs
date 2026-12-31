@@ -38,6 +38,7 @@ await context.addInitScript(drawPointer);
 if (recording.init) await context.addInitScript(recording.init);
 const page = await context.newPage();
 page.setDefaultTimeout(20_000);
+page.setDefaultNavigationTimeout(90_000); // for a slow connection
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 page.on('console', message => message.type() === 'error' && pageErrors.push(message.text()));
