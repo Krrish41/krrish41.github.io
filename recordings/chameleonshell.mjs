@@ -37,7 +37,7 @@ export default {
     },
     {
       cue: 'An intruder looks around, and the skin takes the command',
-      run: (tools) => command(tools, 'uname -a', 2300),
+      run: (tools) => command(tools, 'uname -a', 1900),
     },
     {
       cue: 'Without the skin: what the engine wrote down',
@@ -46,13 +46,13 @@ export default {
         const button = await page.locator('#skin-reveal').boundingBox();
         await moveTo(button.x + button.width / 2, button.y - 190, 450); // over the animal, not over the small text
         await click('#skin-reveal', 250);
-        await wait(2600);
+        await wait(2100);
         await click('#skin-reveal', 50);
       },
     },
     {
       cue: 'The attempt to read the password hashes is recognised and becomes a firewall rule',
-      run: (tools) => command(tools, 'cat /etc/shadow', 4000),
+      run: (tools) => command(tools, 'cat /etc/shadow', 3600),
     },
   ],
 };

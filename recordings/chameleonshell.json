@@ -1,21 +1,21 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 22.7,
+  "seconds": 17.2,
   "cues": [
     {
       "at": 0,
       "text": "It looks like a server. Behind the lens are the notes of the engine"
     },
     {
-      "at": 4.5,
+      "at": 3.1,
       "text": "An intruder looks around, and the skin takes the command"
     },
     {
-      "at": 10.9,
+      "at": 6.7,
       "text": "Without the skin: what the engine wrote down"
     },
     {
-      "at": 17.1,
+      "at": 11.6,
       "text": "The attempt to read the password hashes is recognised and becomes a firewall rule"
     }
   ]
