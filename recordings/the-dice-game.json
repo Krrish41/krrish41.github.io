@@ -1,0 +1,18 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 16.1,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Grab the dice, shake them and throw"
+    },
+    {
+      "at": 5.4,
+      "text": "The higher number takes the whole table"
+    },
+    {
+      "at": 10.9,
+      "text": "Or let the button throw"
+    }
+  ]
+}

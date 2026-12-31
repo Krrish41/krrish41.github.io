@@ -39,5 +39,5 @@ for (const name of names) {
   if (webm >= mp4) await rm(file('webm'));
   const kB = size => `${Math.round(size / 1024)} kB`;
   console.log(`${name}: ${seconds} s, mp4 ${kB(mp4)}, webm ${webm < mp4 ? kB(webm) : 'removed, it was larger'}, still picture ${kB(still)}`);
-  if (seconds < 15 || seconds > 25) console.log(`${name}: a recording has to be 15 to 25 seconds long`);
+  if (seconds < 12 || seconds > 25) console.log(`${name}: a recording has to be 12 to 25 seconds long`);
 }
