@@ -24,16 +24,18 @@ const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL ?? 'msedge',
   args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars'],
 });
-const context = await browser.newContext({
+const settings = {
   viewport: { width, height },
   deviceScaleFactor: scale,
   locale: 'en-GB',
   serviceWorkers: 'block', // their requests would pass by the rule below
   ...recording.context,
-});
+};
+const context = await browser.newContext(settings);
 // Requests that would write to a live server never leave this computer. They get no answer, as if it were asleep.
 const held = [];
-if (recording.hold) await context.route(recording.hold, route => { held.push(route.request().url()); });
+const holdBack = target => recording.hold && target.route(recording.hold, route => { held.push(route.request().url()); });
+await holdBack(context);
 await context.addInitScript(drawPointer);
 if (recording.init) await context.addInitScript(recording.init);
 const page = await context.newPage();
@@ -46,6 +48,13 @@ page.on('console', message => message.type() === 'error' && pageErrors.push(mess
 const mouse = { x: width * 0.6, y: height * 0.55 };
 const tools = {
   page,
+  // A second person or a second wallet, not in the picture. Example: const friend = await other({ init: secondWallet });
+  async other({ init, ...options } = {}) {
+    const second = await browser.newContext({ ...settings, ...options });
+    await holdBack(second);
+    if (init) await second.addInitScript(init);
+    return second.newPage();
+  },
   wait: ms => page.waitForTimeout(rehearse ? ms / 5 : ms),
   async moveTo(x, y, ms = 650) {
     const from = { ...mouse };
@@ -143,7 +152,7 @@ async function save(started, seconds) {
   });
   await writeFile(path.join(frameFolder, 'frames.txt'), [...lines, `file '${used.at(-1).file}'`].join('\n'));
   const recorded = new Date().toLocaleDateString('sv');
-  await writeFile(path.join(frameFolder, 'recording.json'), JSON.stringify({ recorded, seconds, cues }));
+  await writeFile(path.join(frameFolder, 'recording.json'), JSON.stringify({ recorded, seconds, note: recording.note, cues }));
 }
 
 // Runs in the page. Headless browsers draw no mouse pointer.

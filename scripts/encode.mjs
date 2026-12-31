@@ -1,8 +1,9 @@
 // Turns the frames of a recording into MP4, WebM and a still picture in site/videos.
 // node scripts/encode.mjs <name> ...
+// .frames/<name>-sheet.jpg shows one picture per second, to look for anything that should not be in the video.
 // Needs ffmpeg, on the path or in the variable FFMPEG.
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -19,7 +20,7 @@ await mkdir(out, { recursive: true });
 
 for (const name of names) {
   const folder = path.join(root, '.frames', name);
-  const { recorded, seconds, cues } = JSON.parse(await readFile(path.join(folder, 'recording.json'), 'utf8'));
+  const { recorded, seconds, note, cues } = JSON.parse(await readFile(path.join(folder, 'recording.json'), 'utf8'));
   const { default: recording } = await import(`../recordings/${name}.mjs`);
   const { h264 = 25, av1 = 38 } = recording.quality ?? {};
   const input = ['-f', 'concat', '-i', path.join(folder, 'frames.txt'), '-t', String(seconds), '-vf', 'fps=30,format=yuv420p', '-an'];
@@ -30,8 +31,13 @@ for (const name of names) {
     ffmpeg(...input, '-c:v', 'libsvtav1', '-preset', '5', '-crf', String(av1), '-g', '250', file('webm')),
   ]);
   await ffmpeg('-ss', String(recording.poster ?? seconds / 2), '-i', file('mp4'), '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', file('webp'));
-  await writeFile(path.join(root, 'recordings', `${name}.json`), `${JSON.stringify({ recorded, seconds, cues }, null, 2)}\n`);
+  await ffmpeg('-i', file('mp4'), '-vf', 'fps=1,scale=640:-1,tile=4x7', '-frames:v', '1', path.join(root, '.frames', `${name}-sheet.jpg`));
+  await writeFile(path.join(root, 'recordings', `${name}.json`), `${JSON.stringify({ recorded, seconds, note, cues }, null, 2)}\n`);
 
-  const sizes = await Promise.all(['mp4', 'webm', 'webp'].map(async extension => `${extension} ${Math.round((await stat(file(extension))).size / 1024)} kB`));
-  console.log(`${name}: ${seconds} s, ${sizes.join(', ')}`);
+  const [mp4, webm, still] = await Promise.all(['mp4', 'webm', 'webp'].map(async extension => (await stat(file(extension))).size));
+  // Browsers take the WebM first, so one that is larger than the MP4 is of no use.
+  if (webm >= mp4) await rm(file('webm'));
+  const kB = size => `${Math.round(size / 1024)} kB`;
+  console.log(`${name}: ${seconds} s, mp4 ${kB(mp4)}, webm ${webm < mp4 ? kB(webm) : 'removed, it was larger'}, still picture ${kB(still)}`);
+  if (seconds < 15 || seconds > 25) console.log(`${name}: a recording has to be 15 to 25 seconds long`);
 }
