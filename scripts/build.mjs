@@ -14,65 +14,99 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(second
 for (const project of projects) {
   const file = `recordings/${project.id}.json`;
   if (existsSync(path.join(root, file))) project.recording = JSON.parse(await read(file));
+  else project.picture = existsSync(path.join(root, 'site', 'videos', `${project.id}.webp`));
 }
 
-function recordingBlock({ id, name, note, recording }) {
-  if (!recording) return '';
+function video({ id, name, recording }, poster = '') {
   const source = `/videos/${id}`;
-  const cues = recording.cues.map(({ at, text }) => `
-      <li><a href="${source}.mp4#t=${at}" data-at="${at}"><span class="time">${clock(at)}</span> <span>${escape(text)}</span></a></li>`).join('');
+  const webm = existsSync(path.join(root, 'site', 'videos', `${id}.webm`)) ? `
+        <source src="${source}.webm" type="video/webm; codecs=av01.0.08M.08">` : '';
   return `
-  <div class="recording">
-    <video controls muted loop playsinline preload="none" width="1280" height="800" poster="${source}.webp" aria-label="${escape(name)}, recording without sound, ${Math.round(recording.seconds)} seconds. The steps are listed next to it.">
-      <source src="${source}.webm" type="video/webm; codecs=av01.0.08M.08">
-      <source src="${source}.mp4" type="video/mp4">
-    </video>
-    <ol class="cues">${cues}
-    </ol>
-  </div>${note ? `
-  <p class="note">${escape(note)}</p>` : ''}`;
+      <video controls muted loop playsinline preload="none" width="1280" height="800"${poster} aria-label="${escape(name)}, recording without sound, ${Math.round(recording.seconds)} seconds. Its steps are listed next to it.">${webm}
+        <source src="${source}.mp4" type="video/mp4">
+      </video>`;
 }
 
+// The large projects have the whole cue sheet, and each line of it jumps to its moment.
+function recordingBlock(project) {
+  const { id, name, recording, picture } = project;
+  if (picture) return `
+    <div class="recording">
+      <video poster="/videos/${id}.webp" width="1280" height="800" aria-label="${escape(name)}, a still picture"></video>
+    </div>${noteOf(project)}`;
+  if (!recording) return '';
+  const cues = recording.cues.map(({ at, text }) => `
+      <li><a href="/videos/${id}.mp4#t=${at}" data-at="${at}"><span class="time">${clock(at)}</span> <span>${escape(text)}</span></a></li>`).join('');
+  return `
+    <div class="recording">${video(project, ` poster="/videos/${id}.webp"`)}
+      <ol class="cues">${cues}
+      </ol>
+    </div>${noteOf(project)}`;
+}
+
+// The others show one line at a time, like a caption. Their still picture is loaded when it comes near.
+// A project without a recording can have only the picture.
+const still = ({ id }) => `
+      <img src="/videos/${id}.webp" width="1280" height="800" loading="lazy" alt="">`;
+const screen = project => (project.picture ? `
+    <div class="screen">${still(project)}
+    </div>` : project.recording && `
+    <div class="screen">${still(project)}${video(project)}
+      <ol class="caption">${project.recording.cues.map(({ at, text }) => `
+        <li data-at="${at}">${escape(text)}</li>`).join('')}
+      </ol>
+    </div>`);
+
+const noteOf = ({ note, recording }) => {
+  const text = recording?.note ?? note;
+  return text ? `
+    <p class="note">${escape(text)}</p>` : '';
+};
 const link = ([text, url], style = '') => `<a${style} href="${url}">${escape(text)}</a>`;
 
-function links({ live, code, codeToo, page, id }, onPage) {
-  return `<p class="links">${[
+function links({ live, liveToo, code, codeToo, page, id }, onPage) {
+  return `<p class="links">
+      ${[
     live && link(live, ' class="main"'),
+    liveToo && link(liveToo),
     page && !onPage && link(['How it works', `/projects/${id}/`]),
     link(['Code', code]),
     codeToo && link(codeToo),
-  ].filter(Boolean).join('\n    ')}</p>`;
+  ].filter(Boolean).join('\n      ')}
+    </p>`;
 }
 
-const large = project => `
+const large = (project, onPage) => `
 <article class="project" id="${project.id}">
-  <h3>${escape(project.name)}</h3>
-  <p class="what">${escape(project.what)}</p>${recordingBlock(project)}
-  <div class="more">
-    <p>${escape(project.hard)}</p>
-    <div>
-      <p class="built">Built with ${escape(project.built)}.</p>
-      ${links(project)}
-    </div>
+  <div class="panel">
+    <${onPage ? 'h1' : 'h3'}>${escape(project.name)}</${onPage ? 'h1' : 'h3'}>
+    <p class="what">${escape(project.what)}</p>${recordingBlock(project)}
+    <p class="hard">${escape(project.hard)}</p>
+    <p class="built">Built with ${escape(project.built)}.</p>
+    ${links(project, onPage)}
   </div>
 </article>`;
 
-const row = project => `
-<li id="${project.id}">
-  <h3>${escape(project.name)}</h3>
-  <div>
+const stop = project => `
+<article class="stop" id="${project.id}">${screen(project) || ''}
+  <div class="about-it">
+    <h3>${escape(project.name)}</h3>
     <p>${escape(project.what)}</p>
-    <p class="built">Built with ${escape(project.built)}.</p>
-    ${links(project)}${project.recording ? `
-    <details>
-      <summary>Watch it, ${Math.round(project.recording.seconds)} seconds</summary>${recordingBlock(project)}
-    </details>` : ''}
+    <p class="built">Built with ${escape(project.built)}.</p>${noteOf(project)}
+    ${links(project)}
   </div>
-</li>`;
+</article>`;
 
+const small = project => `
+      <li id="${project.id}">
+        <h3>${escape(project.name)}</h3>
+        <p>${escape(project.what)}</p>
+        ${links(project)}${screen(project) || ''}
+      </li>`;
 const layout = await read('content/layout.html');
-async function page(address, { title, description, main, image = '/images/preview.png' }) {
-  const values = { title: escape(title), description: escape(description), main, url: origin + address, image: origin + image };
+async function page(address, { title, description, main, image = '/images/preview.jpg', first = '' }) {
+  const values = { title: escape(title), description: escape(description), main, url: origin + address, image: origin + image, first };
+  values.place = address === '/' ? 'home' : 'page';
   // The home page starts with the name, so it isn't in the header there as well.
   values.brand = address === '/' ? '<span></span>' : '<a class="name" href="/">Krrish Ranjan</a>';
   const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
@@ -87,12 +121,17 @@ async function page(address, { title, description, main, image = '/images/previe
 await rm(dist, { recursive: true, force: true });
 await cp(path.join(root, 'site'), dist, { recursive: true });
 
-const home = (await read('content/home.html'))
-  .replace('{{large}}', projects.filter(project => project.large).map(large).join('\n'))
-  .replace('{{rows}}', projects.filter(project => !project.large).map(row).join(''));
+const inGroup = group => projects.filter(project => project.group === group);
+const parts = {
+  large: projects.filter(project => project.large).map(project => large(project)).join('\n'),
+  tools: inGroup('tools').map(stop).join('\n'),
+  sites: inGroup('sites').map(stop).join('\n'),
+  small: inGroup('small').map(small).join(''),
+};
+const home = (await read('content/home.html')).replace(/\{\{(\w+)\}\}/g, (_, key) => parts[key]);
 await page('/', {
   title: 'Krrish Ranjan, software engineer',
-  description: 'Backends, games and security tools by Krrish Ranjan, final-year computer science student at VIT Vellore. Each with a short recording, a live link and the code.',
+  description: 'Backends, games and security tools by Krrish Ranjan, final-year computer science student at VIT Vellore, with short recordings, live pages and the code.',
   main: home,
 });
 
@@ -101,19 +140,18 @@ for (const project of projects.filter(({ page }) => page)) {
     title: `${project.name}, by Krrish Ranjan`,
     description: project.what,
     image: project.recording ? `/images/${project.id}.jpg` : undefined,
+    // The still picture is the largest thing in the first view, so it must not wait behind the recording.
+    first: `\n<link rel="preload" href="/videos/${project.id}.webp" as="image" fetchpriority="high">`,
     main: `
-<article class="report">
-  <h1>${escape(project.name)}</h1>
-  <p class="what">${escape(project.what)}</p>
-  ${links(project, true)}${recordingBlock(project)}
+<div class="report">
+  <div class="night">${large(project, true)}
+  </div>
   <div class="text">
 ${await read(`content/${project.id}.html`)}
-    <p class="built">Built with ${escape(project.built)}.</p>
   </div>
-</article>`,
+</div>`,
   });
 }
-
 await page('/404.html', {
   title: 'Page not found, Krrish Ranjan',
   description: 'There is no page at this address.',

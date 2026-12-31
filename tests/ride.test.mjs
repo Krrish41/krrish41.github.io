@@ -1,0 +1,270 @@
+// The ride on the home page, used like a visitor. It starts at the top of the page,
+// a way (0.8 windows) and a stop (1.2 windows) follow each other.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright-core';
+
+const port = 5372;
+let browser;
+let server;
+
+before(async () => {
+  server = spawn(process.execPath, [path.resolve(import.meta.dirname, '..', 'scripts', 'serve.mjs'), String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise(resolve => server.stdout.once('data', resolve));
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' });
+});
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+async function open(width = 1280, height = 800) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  // On a busy computer the browser takes even localhost for a slow connection, and then the page stays plain.
+  await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: undefined }));
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => message.type() === 'error' && errors.push(message.text()));
+  await page.goto(`http://localhost:${port}/`);
+  await rideIsThere(page);
+  return { page, errors, close: () => context.close() };
+}
+// The right picture may still be on its way after a jump.
+const pictureIsThere = (page, stop) => page.waitForFunction(async stop => {
+  const manifest = await (await fetch('/ride/manifest.json')).json();
+  const [first, last] = manifest.stops[innerWidth < innerHeight ? 'tall' : 'wide'][stop];
+  const drawn = Number(document.querySelector('.ride-stage').dataset.drawn);
+  return drawn >= first && drawn <= last;
+}, stop);
+const rideIsThere = page => page.waitForSelector('.ride-stage');
+const rideTo = (page, stop) => page.evaluate(stop => {
+  scrollTo({ top: (stop * 2 + 1.4) * document.querySelector('.ride-stage').clientHeight, behavior: 'instant' });
+}, stop);
+const playing = page => page.evaluate(() => [...document.querySelectorAll('.ride-stage video')].map((video, i) => (video.paused ? -1 : i)).filter(i => i >= 0));
+// A project without a recording shows a still picture, there is nothing to wait for.
+const playsAt = (page, stop) => page.waitForFunction(stop => {
+  const video = document.querySelectorAll('.ride-stage video')[stop];
+  return !video.querySelector('source') || (video.currentTime > 0.3 && !video.paused);
+}, stop);
+
+test('only the recording of the present stop plays, and only its text can be seen', async () => {
+  const { page, errors, close } = await open();
+  assert.deepEqual(await playing(page), []);
+  for (const stop of [0, 1, 3]) {
+    await rideTo(page, stop);
+    await playsAt(page, stop);
+    const recorded = await page.locator('.ride-stage video').nth(stop).locator('source').count() > 0;
+    assert.deepEqual(await playing(page), recorded ? [stop] : []);
+    assert.equal(await page.locator('.ride-bar button').isVisible(), recorded);
+    const seen = await page.evaluate(() => [...document.querySelectorAll('.ride .project')].map(project => Number(getComputedStyle(project).opacity)));
+    assert.deepEqual(seen, [0, 1, 2, 3].map(i => (i === stop ? 1 : 0)));
+  }
+  await page.evaluate(() => document.querySelector('#about').scrollIntoView({ behavior: 'instant' }));
+  await page.waitForFunction(() => [...document.querySelectorAll('.ride-stage video')].every(video => video.paused));
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('both words of the name can be read in the sky, in a wide window and on a phone', async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const { page, errors, close } = await open(width, height);
+    await page.waitForSelector('.intro[data-drawn]', { state: 'attached' });
+    await page.waitForTimeout(500);
+    // The share of light points in the picture where each word stands: letters, not only sky.
+    const letters = await page.evaluate(() => {
+      const canvas = document.querySelector('.ride-stage canvas');
+      const sharp = canvas.width / canvas.clientWidth;
+      return [...document.querySelectorAll('.intro h1 span')].map(span => {
+        const box = span.getBoundingClientRect();
+        const { data } = canvas.getContext('2d').getImageData(box.left * sharp, box.top * sharp, box.width * sharp, box.height * sharp);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 390) count++;
+        return count / (data.length / 4);
+      });
+    });
+    assert.equal(letters.length, 2);
+    for (const share of letters) assert.ok(share > 0.2, `letters at ${width} px: ${letters.map(share => share.toFixed(2))}`);
+    await page.evaluate(() => scrollTo(0, 60)); // now the other masks are loaded, none may be missing
+    await page.waitForTimeout(800);
+    assert.deepEqual(errors, []);
+    await close();
+  }
+});
+
+test('the lamp follows the pointer, and lamp and name are gone at the first stop', async () => {
+  const { page, errors, close } = await open(1440, 900);
+  await page.waitForSelector('.intro[data-drawn]', { state: 'attached' });
+  assert.ok(await page.getByRole('heading', { level: 1, name: 'Krrish Ranjan' }).isVisible());
+  // How bright the ground is at a place that is a share of the window away from the left and the top.
+  const light = (x, y) => page.evaluate(([x, y]) => {
+    const canvas = document.querySelector('.ride-stage canvas');
+    const { data } = canvas.getContext('2d').getImageData(canvas.width * x, canvas.height * y, 60, 40);
+    return data.reduce((sum, value) => sum + value, 0) / data.length;
+  }, [x, y]);
+  await page.mouse.move(1300, 600);
+  await page.waitForTimeout(1500);
+  const away = await light(0.45, 0.65);
+  await page.mouse.move(670, 600);
+  await page.waitForTimeout(1500);
+  assert.ok(await light(0.45, 0.65) > away * 1.1, 'the lamp does not light the ground');
+  await rideTo(page, 0);
+  await playsAt(page, 0);
+  assert.equal(await page.locator('.opening').evaluate(element => getComputedStyle(element).opacity), '0');
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('screen, text and bar never cover each other', async () => {
+  const { page, close } = await open();
+  const wrong = [];
+  for (const [width, height] of [[1100, 700], [1280, 800], [1366, 650], [1536, 730], [1920, 950], [2560, 1300], [360, 640], [360, 740], [390, 745], [412, 846], [768, 1024]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`http://localhost:${port}/`);
+    await rideIsThere(page);
+    for (const stop of [0, 1, 2, 3]) {
+      await rideTo(page, stop);
+      await playsAt(page, stop);
+      await pictureIsThere(page, stop);
+      const found = await page.evaluate(stop => {
+        const box = element => element.getBoundingClientRect();
+        const screen = box(document.querySelectorAll('.ride-stage video')[stop]);
+        const texts = [...document.querySelectorAll('.ride .project')[stop].querySelectorAll('h3, p, a')].filter(element => element.checkVisibility()).map(box);
+        const bar = box(document.querySelector('.ride-bar a'));
+        const last = Math.max(...texts.map(text => text.bottom));
+        return [
+          (screen.left < 0 || screen.top < 0 || screen.right > innerWidth || screen.bottom > bar.top) && 'the screen is cut off',
+          texts.some(text => text.left < screen.right && text.top < screen.bottom) && 'text lies on the screen',
+          (last > bar.top || texts.some(text => text.top < 0 || text.right > innerWidth)) && `the text needs ${Math.round(last - bar.top)} px more`,
+        ].filter(Boolean);
+      }, stop);
+      if (found.length) wrong.push(`${width} x ${height}, stop ${stop + 1}: ${found.join(', ')}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  await close();
+});
+
+test('the list of stops, the cue sheet and pause work with the keyboard', async () => {
+  const { page, close } = await open(1600, 1000);
+  await page.locator('.ride-bar a').nth(2).press('Enter');
+  await playsAt(page, 2);
+  assert.match(await page.locator('.ride-bar a[aria-current]').textContent(), /ChameleonShell/);
+
+  await page.locator('#chameleonshell .cues a').nth(1).press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('#chameleonshell .cues a')[1].getAttribute('aria-current') === 'true');
+
+  await page.getByRole('button', { name: 'Pause', exact: true }).press('Enter');
+  await rideTo(page, 1);
+  await playsAt(page, 1);
+  await rideTo(page, 2);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await playing(page), []);
+  await page.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  await playsAt(page, 2);
+
+  // Tab goes on to a project that is not in view yet, and the ride follows.
+  await page.locator('#chameleonshell .links a').last().focus();
+  await page.keyboard.press('Tab');
+  await playsAt(page, 3);
+  assert.ok(await page.evaluate(() => document.activeElement.closest('#bds-vault') !== null));
+  await close();
+});
+
+test('little is loaded before the first scroll', async () => {
+  for (const [width, height, limit] of [[1280, 800, 900], [360, 740, 700]]) {
+    const { page, close } = await open(width, height);
+    await page.waitForLoadState('networkidle');
+    const { all, videos } = await page.evaluate(() => {
+      const files = performance.getEntriesByType('resource');
+      return {
+        all: files.reduce((sum, file) => sum + file.encodedBodySize, 0) / 1024,
+        videos: files.filter(({ name }) => /\.(mp4|webm)$/.test(name)).length,
+      };
+    });
+    assert.ok(all <= limit, `${Math.round(all)} kB at ${width} px`);
+    assert.equal(videos, 0);
+    await close();
+  }
+});
+
+test('a slow connection and little memory get one still picture for each project', async () => {
+  for (const [name, value] of [['connection', { effectiveType: '3g' }], ['connection', { saveData: true }], ['deviceMemory', 2]]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.addInitScript(([name, value]) => Object.defineProperty(navigator, name, { value }), [name, value]);
+    const page = await context.newPage();
+    await page.goto(`http://localhost:${port}/`, { waitUntil: 'networkidle' });
+    assert.equal(await page.locator('.ride-stage').count(), 0, JSON.stringify(value));
+    assert.equal(await page.locator('.still .scene video').count(), 4);
+    assert.ok(await page.evaluate(() => performance.getEntriesByType('resource').filter(({ name }) => /\/ride\/(wide|tall)\//.test(name)).length) <= 4);
+    await context.close();
+  }
+});
+
+test('nobody who saves data or has a slow connection gets a video without asking', async () => {
+  for (const value of [{ effectiveType: '3g' }, { effectiveType: '4g', saveData: true }]) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.addInitScript(value => Object.defineProperty(navigator, 'connection', { value }), value);
+    const page = await context.newPage();
+    const loaded = [];
+    page.on('request', request => /\.(mp4|webm)$/.test(request.url()) && loaded.push(request.url()));
+    await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
+    for (const project of await page.locator('.project, .recording, .screen').all()) {
+      await project.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.waitForTimeout(250);
+    }
+    assert.deepEqual(loaded, [], JSON.stringify(value));
+    const button = page.locator('.still .project .play').first();
+    await button.evaluate(element => element.closest('.project').scrollIntoView({ behavior: 'instant' }));
+    await button.click();
+    await page.waitForFunction(() => document.querySelector('.still video').currentTime > 0);
+    await context.close();
+  }
+});
+
+test('a covered window and a connection that was taken for slow at first still get the ride', async () => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(() => {
+    // One frame per second, as in a window that lies behind another one.
+    const real = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 1000);
+    window.uncover = () => { window.requestAnimationFrame = real; };
+    const connection = Object.assign(new EventTarget(), { effectiveType: '3g' });
+    Object.defineProperty(navigator, 'connection', { value: connection });
+  });
+  const page = await context.newPage();
+  await page.goto(`http://localhost:${port}/`);
+  await page.waitForSelector('.still');
+  await page.evaluate(() => {
+    navigator.connection.effectiveType = '4g';
+    navigator.connection.dispatchEvent(new Event('change'));
+  });
+  await rideIsThere(page);
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => window.uncover());
+  await rideTo(page, 1);
+  await playsAt(page, 1);
+  await pictureIsThere(page, 1);
+  await context.close();
+});
+
+test('it turns into still pictures, the plain page and back when the window or the wish for less motion changes', async () => {
+  const { page, errors, close } = await open();
+  await rideTo(page, 1);
+  await playsAt(page, 1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForFunction(() => !document.querySelector('.ride, .ride-stage, .ride-bar'));
+  assert.equal(await page.locator('.still .scene video').count(), 4);
+  const { top, bottom } = await page.locator('#provenance-protocol').evaluate(element => element.getBoundingClientRect().toJSON());
+  assert.ok(top < 800 && bottom > 0, `the project that was in view is at ${Math.round(top)} px`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await rideIsThere(page);
+  await page.setViewportSize({ width: 740, height: 360 });
+  await page.waitForFunction(() => !document.querySelector('.ride, .still'));
+  assert.equal(await page.locator('.project .recording > video').count(), 4);
+  assert.equal(await page.locator('.project .recording > video[controls]').count(), await page.locator('.project .recording > video:has(source)').count());
+  assert.deepEqual(errors, []);
+  await close();
+});

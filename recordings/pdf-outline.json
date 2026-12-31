@@ -1,0 +1,22 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 18.9,
+  "cues": [
+    {
+      "at": 0,
+      "text": "A strip of light passes over a guide of 59 pages, and its headings fly into the outline"
+    },
+    {
+      "at": 3.8,
+      "text": "Another PDF is dropped into the page. It is read in the browser and not uploaded"
+    },
+    {
+      "at": 5.8,
+      "text": "Its headings, with level and page number"
+    },
+    {
+      "at": 14.6,
+      "text": "The outline is ready, and a click opens the page of a heading"
+    }
+  ]
+}

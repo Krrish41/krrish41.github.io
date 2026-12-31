@@ -21,9 +21,13 @@ after(async () => {
   server?.kill();
 });
 
-async function open(address, options = {}) {
+// With plain: true the ride has no pictures to show, so the page keeps its simple form.
+async function open(address, { plain, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+  // A busy computer looks like a slow connection, and then no video plays by itself.
+  await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: undefined }));
   const page = await context.newPage();
+  if (plain) await page.route('**/ride/manifest.json', route => route.fulfill({ status: 404 }));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => message.type() === 'error' && !message.text().includes('404') && errors.push(message.text()));
@@ -43,7 +47,8 @@ test('no page is wider than the window, from 360 to 1920 px', async () => {
     await page.goto(site + address);
     for (const width of [360, 390, 768, 1000, 1280, 1920]) {
       await page.setViewportSize({ width, height: 800 });
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${address} at ${width} px`);
+      // The page reacts to the new size within the next frame.
+      assert.ok(await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(() => resolve(document.documentElement.scrollWidth <= innerWidth))))), `${address} at ${width} px`);
     }
   }
   assert.deepEqual(errors, []);
@@ -57,7 +62,7 @@ test('text is at least 14 px in at most six sizes, and everything to tap is at l
     await page.goto(site + address);
     const found = await page.evaluate(() => {
       const texts = [...document.querySelectorAll('body *')].filter(element => [...element.childNodes].some(node => node.nodeType === 3 && node.data.trim()));
-      const targets = [...document.querySelectorAll('a, button, summary')].filter(element => !element.closest('p:not(.links)'));
+      const targets = [...document.querySelectorAll('a, button, summary')].filter(element => element.checkVisibility() && !element.closest('p:not(.links)'));
       return {
         sizes: texts.map(element => parseFloat(getComputedStyle(element).fontSize)),
         small: targets.filter(element => { const { width, height } = element.getBoundingClientRect(); return height < 44 || width < 44; }).map(element => element.textContent.trim()),
@@ -71,7 +76,7 @@ test('text is at least 14 px in at most six sizes, and everything to tap is at l
 });
 
 test('a recording plays when it is in view and loads nothing before', async () => {
-  const { page, errors, close } = await open('/');
+  const { page, errors, close } = await open('/', { plain: true });
   const requests = [];
   page.on('request', request => request.url().includes('/videos/') && requests.push(request.url()));
   const video = firstVideo(page);
@@ -87,7 +92,7 @@ test('a recording plays when it is in view and loads nothing before', async () =
 });
 
 test('a line of the cue sheet jumps to its moment and is marked', async () => {
-  const { page, close } = await open('/');
+  const { page, close } = await open('/', { plain: true });
   const line = page.locator('.recording').first().locator('.cues a').nth(2);
   const at = Number(await line.getAttribute('data-at'));
   await line.focus();
@@ -98,7 +103,7 @@ test('a line of the cue sheet jumps to its moment and is marked', async () => {
 });
 
 test('pause stays pause when the visitor scrolls away and back', async () => {
-  const { page, close } = await open('/');
+  const { page, close } = await open('/', { plain: true });
   const video = firstVideo(page);
   await video.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector('video').currentTime > 0.3);
@@ -119,9 +124,58 @@ test('nothing moves by itself for people who prefer less motion', async () => {
   await close();
 });
 
+test('the small things share one screen, and the pointer and the keyboard choose what it shows', async () => {
+  const { page, errors, close } = await open('/', { viewport: { width: 1440, height: 900 } });
+  const items = page.locator('.small li:has(.screen)');
+  await page.waitForSelector('.small[data-staged]');
+  for (const [i, choose] of [[1, item => item.hover()], [2, item => item.locator('a').first().focus()]]) {
+    await items.nth(i).scrollIntoViewIfNeeded();
+    await choose(items.nth(i));
+    await page.waitForFunction(i => {
+      const all = [...document.querySelectorAll('.small li:has(.screen)')];
+      // An item can have only a still picture. Then nothing plays.
+      return all.every((item, n) => item.hasAttribute('data-active') === (n === i) && (item.querySelector('video')?.paused ?? true) === (n !== i || !item.querySelector('video')));
+    }, i);
+  }
+  assert.deepEqual(errors, []);
+  await close();
+});
+
+test('the road on the map runs beside the text, never through it', async () => {
+  const { page, close } = await open('/', { viewport: { width: 1440, height: 900 } });
+  const wrong = [];
+  for (const width of [360, 390, 430, 768, 1000, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(300);
+    const crossed = await page.evaluate(() => {
+      const road = document.querySelector('.road path.lane');
+      const home = document.querySelector('.map').getBoundingClientRect();
+      const half = parseFloat(getComputedStyle(road).strokeWidth) / 2;
+      const points = Array.from({ length: Math.ceil(road.getTotalLength() / 4) }, (_, i) => road.getPointAtLength(i * 4));
+      const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+      const found = new Set();
+      while (walker.nextNode()) {
+        const { currentNode: node } = walker;
+        if (!node.data.trim() || !node.parentElement.closest('.map, .contact') || !node.parentElement.checkVisibility()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const { left, right, top, bottom } of range.getClientRects()) {
+          const crosses = ({ x, y }) => x + home.left > left - half && x + home.left < right + half && y + home.top > top && y + home.top < bottom;
+          if (points.some(crosses)) found.add(node.data.trim().slice(0, 40));
+        }
+      }
+      return [...found];
+    });
+    if (crossed.length) wrong.push(`${width} px: ${crossed.join(' | ')}`);
+  }
+  assert.deepEqual(wrong, []);
+  await close();
+});
+
 test('without JavaScript everything is readable and the videos have controls', async () => {
   const { page, close } = await open('/', { javaScriptEnabled: false });
   assert.ok(await page.getByRole('heading', { level: 1 }).isVisible());
+  assert.ok(await page.locator('.caption li').first().evaluate(element => getComputedStyle(element).opacity === '1'));
   assert.ok(await firstVideo(page).isVisible());
   assert.notEqual(await firstVideo(page).getAttribute('controls'), null);
   assert.match(await page.locator('.cues a').first().getAttribute('href'), /\.mp4#t=0$/);
