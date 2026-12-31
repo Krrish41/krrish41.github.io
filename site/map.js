@@ -116,17 +116,20 @@ function showOneAtATime(section) {
   };
   new IntersectionObserver(([{ isIntersecting }]) => { inView = isIntersecting; update(); }, { rootMargin: '-35% 0px' }).observe(section.querySelector('ul'));
   const choose = i => { active = i; update(); };
+  let chosenAt = null; // where the page stood when the visitor chose
+  const chooseByHand = i => { chosenAt = scrollY; choose(i); };
   const middle = new IntersectionObserver(entries => {
+    if (scrollY === chosenAt) return; // the report comes late, it is about the scrolling before
     const entry = entries.find(({ isIntersecting }) => isIntersecting);
     if (entry && !section.matches(':has(:focus-visible)')) choose(items.findIndex(({ item }) => item === entry.target));
   }, { rootMargin: '-49% 0px -50% 0px' });
   items.forEach(({ item }, i) => {
     middle.observe(item);
-    item.addEventListener('focusin', () => choose(i));
+    item.addEventListener('focusin', () => chooseByHand(i));
     item.addEventListener('pointermove', ({ screenX, screenY }) => {
       if (pointer.x === screenX && pointer.y === screenY) return; // the page has moved, not the mouse
       pointer = { x: screenX, y: screenY };
-      choose(i);
+      chooseByHand(i);
     });
   });
   return () => {

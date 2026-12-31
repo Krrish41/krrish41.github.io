@@ -115,6 +115,7 @@ test('the name can be read in the sky in every window, also the hook of the j', 
     await close();
   }
 });
+
 test('the lamp follows the pointer, and lamp and name are gone at the first stop', async () => {
   const { page, errors, close } = await open(1440, 900);
   await page.waitForSelector('.intro[data-drawn]', { state: 'attached' });

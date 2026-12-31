@@ -128,16 +128,71 @@ test('the small things share one screen, and the pointer and the keyboard choose
   const { page, errors, close } = await open('/', { viewport: { width: 1440, height: 900 } });
   const items = page.locator('.small li:has(.screen)');
   await page.waitForSelector('.small[data-staged]');
-  for (const [i, choose] of [[1, item => item.hover()], [2, item => item.locator('a').first().focus()]]) {
+  for (const [i, choose] of [[1, item => item.locator('h3').hover()], [2, item => item.locator('a').first().focus()]]) {
     await items.nth(i).scrollIntoViewIfNeeded();
     await choose(items.nth(i));
     await page.waitForFunction(i => {
       const all = [...document.querySelectorAll('.small li:has(.screen)')];
       // An item can have only a still picture. Then nothing plays.
       return all.every((item, n) => item.hasAttribute('data-active') === (n === i) && (item.querySelector('video')?.paused ?? true) === (n !== i || !item.querySelector('video')));
-    }, i);
+    }, i).catch(async () => assert.fail(`item ${i} does not play alone: ${await page.evaluate(() => JSON.stringify({
+      scrollY, night: document.querySelector('.night').className,
+      items: [...document.querySelectorAll('.small li:has(.screen)')].map(item => ({ name: item.querySelector('h3').textContent, active: item.hasAttribute('data-active'), paused: item.querySelector('video')?.paused, top: Math.round(item.getBoundingClientRect().top) })),
+      others: [...document.querySelectorAll('video')].filter(video => !video.paused).map(video => video.getAttribute('aria-label')),
+    }))}`));
   }
   assert.deepEqual(errors, []);
+  await close();
+});
+
+// All steps of one move happen in one go, before the browser has reported anything about them.
+const inOneGo = (page, moves) => page.evaluate(moves => {
+  const all = [...document.querySelectorAll('.small li:has(.screen)')];
+  for (const [what, i] of moves) {
+    if (what === 'scroll') all[i].scrollIntoView({ block: 'center', behavior: 'instant' });
+    else all[i].querySelector('h3').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, screenX: 100 + i, screenY: 100 + 200 * i }));
+  }
+}, moves);
+const shownThing = page => page.evaluate(() => [...document.querySelectorAll('.small li:has(.screen)')].findIndex(item => item.hasAttribute('data-active')));
+
+test('among the small things the last action counts, not the last report of the browser', async () => {
+  const { page, close } = await open('/', { viewport: { width: 1440, height: 900 } });
+  await page.waitForSelector('.small[data-staged]');
+  await inOneGo(page, [['scroll', 2], ['point', 1]]);
+  await page.waitForTimeout(400);
+  assert.equal(await shownThing(page), 1, 'the scrolling before has taken it away from the pointer');
+  await inOneGo(page, [['scroll', 3]]);
+  await page.waitForTimeout(400);
+  assert.equal(await shownThing(page), 3, 'scrolling chooses nothing any more');
+  await close();
+});
+
+test('on the way from a small thing to its screen the one before does not come back', async () => {
+  const { page, close } = await open('/', { viewport: { width: 1440, height: 900 } });
+  await page.waitForSelector('.small[data-staged]');
+  await inOneGo(page, [['scroll', 2]]);
+  await page.waitForTimeout(600);
+  const texts = page.locator('.small li:has(.screen) h3');
+  await texts.nth(1).hover();
+  await page.waitForTimeout(600); // its screen is open now
+  const { x, y, height } = await texts.nth(2).boundingBox();
+  await page.mouse.move(x + 20, y + height / 2);
+  await page.mouse.move(1000, y + height / 2);
+  await page.waitForTimeout(600);
+  assert.equal(await shownThing(page), 2);
+  await close();
+});
+
+test('going up and down the small things quickly stops no recording for good', async () => {
+  const { page, close } = await open('/', { viewport: { width: 1440, height: 900 } });
+  await page.waitForSelector('.small[data-staged]');
+  await inOneGo(page, [['scroll', 0]]);
+  await page.waitForTimeout(400);
+  await inOneGo(page, [['point', 1], ['point', 2], ['point', 1], ['point', 2]]);
+  await page.waitForTimeout(400);
+  await inOneGo(page, [['point', 1]]);
+  await page.waitForTimeout(400);
+  assert.ok(await isPlaying(page.locator('.small li:has(.screen)').nth(1).locator('video')));
   await close();
 });
 

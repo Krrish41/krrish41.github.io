@@ -6,7 +6,7 @@ const blocks = [...document.querySelectorAll(':is(.recording, .screen):has(sourc
   video: block.querySelector('video'),
   cues: [...block.querySelectorAll('[data-at]')].map(line => ({ line, at: Number(line.dataset.at) })),
 }));
-const plays = new Map(blocks.map(({ video }) => [video, { visible: 0, stopped: false }]));
+const plays = new Map(blocks.map(({ video }) => [video, { visible: 0, stopped: false, ownPauses: 0 }]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const connection = navigator.connection;
 export const slowLine = () => Boolean(connection?.saveData) || /2g|3g/.test(connection?.effectiveType ?? '');
@@ -16,7 +16,7 @@ let chosen = null;
 let pointedAt = null;
 function pauseByItself(video) {
   if (video.paused) return;
-  plays.get(video).byItself = true;
+  plays.get(video).ownPauses++; // each one is reported later, and there can be several before the first report
   video.pause();
 }
 function playMostVisible() {
@@ -57,8 +57,8 @@ for (const { block, video, cues } of blocks) {
 
   // Somebody who pressed pause wants it to stay that way.
   video.addEventListener('pause', () => {
-    if (!state.byItself) state.stopped = true;
-    state.byItself = false;
+    if (state.ownPauses) state.ownPauses--;
+    else state.stopped = true;
   });
   video.addEventListener('play', () => {
     if (video.paused) return; // the event comes late, another one plays by now

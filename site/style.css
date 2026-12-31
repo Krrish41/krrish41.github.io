@@ -246,8 +246,8 @@ body:has(.report) header { justify-content: flex-end; }
 .small[data-staged] ul { position: relative; }
 .small[data-staged] li > :not(.screen) { width: 40%; }
 .small[data-staged] li:not([data-active]) h3 { color: #5b6988; }
-.small[data-staged] .screen { position: absolute; right: 0; top: calc(var(--at) * 100%); width: 50%; transform: translateY(calc(var(--at) * -100%)); clip-path: inset(-3rem -3rem 100% -36rem); visibility: hidden; transition: clip-path 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.45s; }
-.small[data-staged] [data-active] .screen { clip-path: inset(-3rem -3rem -36rem -36rem); visibility: visible; z-index: 1; }
+.small[data-staged] .screen { position: absolute; right: 0; top: calc(var(--at) * 100%); width: 50%; transform: translateY(calc(var(--at) * -100%)); clip-path: inset(-3rem -3rem 100% -36rem); visibility: hidden; pointer-events: none; transition: clip-path 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.45s; }
+.small[data-staged] [data-active] .screen { clip-path: inset(-3rem -3rem -36rem -36rem); visibility: visible; pointer-events: auto; z-index: 1; }
 
 @media (max-width: 62rem) {
   .map[data-near]::before { background-size: 1000px auto; }
