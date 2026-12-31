@@ -55,6 +55,17 @@ test('no page is wider than the window, from 360 to 1920 px', async () => {
   await close();
 });
 
+test('every caption fits between its screen and the text below, from 360 to 1920 px', async () => {
+  const { page, close } = await open('/');
+  for (const width of [360, 390, 768, 1000, 1100, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.caption')].filter(caption =>
+      Math.max(...[...caption.children].map(line => line.getBoundingClientRect().bottom)) > caption.getBoundingClientRect().bottom + 1).map(caption => caption.closest('[id]').id)), [], `at ${width} px`);
+  }
+  await close();
+});
+
 test('text is at least 14 px in at most six sizes, and everything to tap is at least 44 px high', async () => {
   const sizes = new Set();
   const { page, close } = await open('/', { viewport: { width: 360, height: 800 } });

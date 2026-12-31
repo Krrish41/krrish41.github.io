@@ -240,7 +240,7 @@ body:has(.report) header { justify-content: flex-end; }
 .sites .about-it { margin-top: 0.75rem; }
 
 .small ul { margin-top: 3rem; }
-.small li { padding-block: 1.5rem; }
+.small ul > li { padding-block: 1.5rem; }
 .small h3 { font-size: var(--size-big); line-height: 0.95; letter-spacing: -0.04em; transition: color 0.2s; }
 .small li > p { margin-top: 0.375rem; }
 .small[data-staged] ul { position: relative; }
@@ -312,7 +312,7 @@ footer a { display: flex; align-items: center; min-width: var(--target); min-hei
   .recording video { height: auto; }
   .map { padding-top: 11rem; }
   .ride + .map { margin-top: -36vh; }
-  .map > section > h2, .about-it, .small li, .elsewhere li, .about > div { padding-left: 2.75rem; }
+  .map > section > h2, .about-it, .small ul > li, .elsewhere li, .about > div { padding-left: 2.75rem; }
   .road .edge { stroke-width: 20px; }
   .road .lane { stroke-width: 17px; }
   .tools .stop, .tools .stop:nth-of-type(even), .sites, .about { grid-template-columns: 1fr; }
@@ -328,6 +328,13 @@ footer a { display: flex; align-items: center; min-width: var(--target); min-hei
   .caption { padding: 0.5rem 0.25rem 0 2.75rem; }
   .small .caption { padding-left: 0.25rem; }
   .about img { width: min(100%, 26rem); }
+}
+/* A caption needs two lines in narrow columns, and three on a small phone. */
+@media (min-width: 62rem) and (max-width: 82rem) {
+  .screen { --caption: 3.5rem; }
+}
+@media (max-width: 24rem) {
+  .screen { --caption: 4.5rem; }
 }
 
 /* Each sign turns towards the rider while it comes closer. */
