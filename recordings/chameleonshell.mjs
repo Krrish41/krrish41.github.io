@@ -13,6 +13,7 @@ export default {
   url: 'https://krrish41.github.io/chameleonshell/',
   viewport: { width: 1408, height: 880 },
   poster: 0.3,
+  quality: { h264: 28, av1: 46 },
 
   async prepare({ page, moveTo, wait }) {
     // The first command loads the engine, about 7 MB. That wait is not part of the recording.
