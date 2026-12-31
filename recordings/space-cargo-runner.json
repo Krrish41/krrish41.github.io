@@ -1,22 +1,23 @@
 {
-  "recorded": "2026-12-31",
-  "seconds": 18.7,
+  "recorded": "2027-01-01",
+  "seconds": 20.6,
+  "note": "The real game on a local server, with sample pilots and a sample wallet. A small script steers. The middle of the run is skipped.",
   "cues": [
     {
       "at": 0,
-      "text": "Start a run. No account needed"
+      "text": "The ship waits in its hangar, with the record to beat"
     },
     {
-      "at": 2.9,
-      "text": "Steer with the arrow keys and catch the cargo"
+      "at": 2,
+      "text": "Start the engine and fly out into the run"
     },
     {
-      "at": 9.5,
-      "text": "A hit costs hull or fuel, and it keeps getting faster"
+      "at": 9.3,
+      "text": "Later in the same run: faster, and closer"
     },
     {
-      "at": 16.5,
-      "text": "Pause at any moment"
+      "at": 16,
+      "text": "The server has flown the run again: first place"
     }
   ]
 }

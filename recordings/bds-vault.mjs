@@ -27,7 +27,7 @@ export default {
         await wait(500);
         await type('#search', 'stages of gingivitis', 55);
         await page.locator(topic).first().waitFor();
-        await wait(1300);
+        await wait(900);
       },
     },
     {
@@ -35,7 +35,8 @@ export default {
       async run({ page, click, wait }) {
         await click(topic);
         await page.locator('[data-tab="diagrams"]').waitFor();
-        await wait(2600);
+        await page.locator('[data-tab="diagrams"]').scrollIntoViewIfNeeded();
+        await wait(2200);
       },
     },
     {
@@ -54,9 +55,11 @@ export default {
     },
     {
       cue: 'In the light theme the drawing changes with the page',
-      async run({ click, wait }) {
+      async run({ page, click, wait }) {
         await click('[data-testid="theme-toggle"]');
-        await wait(2600);
+        await wait(900);
+        await click(page.getByRole('button', { name: 'Show all labels' }), 700);
+        await wait(2400);
       },
     },
   ],

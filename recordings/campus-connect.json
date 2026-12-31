@@ -1,0 +1,18 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 16.5,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Every event is a ticket, and its picture is the real seating plan"
+    },
+    {
+      "at": 3.1,
+      "text": "A student books a seat, and the ticket is printed"
+    },
+    {
+      "at": 8.8,
+      "text": "At the door the stub is pulled off, and the guest is checked in"
+    }
+  ]
+}
