@@ -1,18 +1,18 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 14.2,
+  "seconds": 15.6,
   "cues": [
     {
       "at": 0,
-      "text": "An order is checked against the live rules of the practice exchange"
-    },
-    {
-      "at": 2.6,
       "text": "A price that the exchange would refuse is stopped before, with the nearest ones"
     },
     {
-      "at": 7.8,
+      "at": 4.3,
       "text": "The address of the real exchange is refused"
+    },
+    {
+      "at": 9.7,
+      "text": "An order that fits the live rules of the practice exchange passes"
     }
   ]
 }
