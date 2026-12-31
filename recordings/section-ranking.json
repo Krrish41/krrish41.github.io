@@ -1,0 +1,26 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 20.1,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Each sheet is a section. The closer to the question, the higher it rises"
+    },
+    {
+      "at": 3.6,
+      "text": "Another question, in own words"
+    },
+    {
+      "at": 8.5,
+      "text": "A language model in the browser compares the meaning. Nothing is uploaded"
+    },
+    {
+      "at": 12.6,
+      "text": "Pointing at a sheet tells its section, its place and its similarity"
+    },
+    {
+      "at": 16.1,
+      "text": "A click opens the passage, with document and page"
+    }
+  ]
+}

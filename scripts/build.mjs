@@ -64,14 +64,12 @@ const noteOf = ({ note, recording }) => {
 };
 const link = ([text, url], style = '') => `<a${style} href="${url}">${escape(text)}</a>`;
 
-function links({ live, liveToo, code, codeToo, page, id }, onPage) {
+function links({ live, code, page, id }, onPage) {
   return `<p class="links">
       ${[
     live && link(live, ' class="main"'),
-    liveToo && link(liveToo),
     page && !onPage && link(['How it works', `/projects/${id}/`]),
     link(['Code', code]),
-    codeToo && link(codeToo),
   ].filter(Boolean).join('\n      ')}
     </p>`;
 }
