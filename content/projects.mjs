@@ -138,6 +138,14 @@ export const projects = [
     code: 'https://github.com/Krrish41/Round-Robin-CPU-Scheduling-Simulator',
   },
   {
+    id: 'drum-kit',
+    name: 'Drum Kit',
+    group: 'small',
+    what: 'Seven drums with letters of coloured powder on their skins. What flies off stays where it lands, so a beat leaves a picture behind.',
+    live: ['Hit the drums', 'https://krrish41.github.io/drum-kit/'],
+    code: 'https://github.com/Krrish41/drum-kit',
+  },
+  {
     id: 'snake-game',
     name: 'Snake',
     group: 'small',

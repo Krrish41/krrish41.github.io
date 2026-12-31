@@ -22,7 +22,7 @@ for (const name of names) {
   const folder = path.join(root, '.frames', name);
   const { recorded, seconds, note, cues } = JSON.parse(await readFile(path.join(folder, 'recording.json'), 'utf8'));
   const { default: recording } = await import(`../recordings/${name}.mjs`);
-  const { h264 = 25, av1 = 38 } = recording.quality ?? {};
+  const { h264 = 25, av1 = 38, still: stillQuality = 80 } = recording.quality ?? {};
   const input = ['-f', 'concat', '-i', path.join(folder, 'frames.txt'), '-t', String(seconds), '-vf', 'fps=30,format=yuv420p', '-an'];
   const file = extension => path.join(out, `${name}.${extension}`);
 
@@ -30,7 +30,7 @@ for (const name of names) {
     ffmpeg(...input, '-c:v', 'libx264', '-preset', 'slower', '-crf', String(h264), '-movflags', '+faststart', file('mp4')),
     ffmpeg(...input, '-c:v', 'libsvtav1', '-preset', '5', '-crf', String(av1), '-g', '250', file('webm')),
   ]);
-  await ffmpeg('-ss', String(recording.poster ?? seconds / 2), '-i', file('mp4'), '-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', file('webp'));
+  await ffmpeg('-ss', String(recording.poster ?? seconds / 2), '-i', file('mp4'), '-frames:v', '1', '-c:v', 'libwebp', '-quality', String(stillQuality), file('webp'));
   await ffmpeg('-i', file('mp4'), '-vf', 'fps=1,scale=640:-1,tile=4x7', '-frames:v', '1', path.join(root, '.frames', `${name}-sheet.jpg`));
   await writeFile(path.join(root, 'recordings', `${name}.json`), `${JSON.stringify({ recorded, seconds, note, cues }, null, 2)}\n`);
 
