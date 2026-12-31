@@ -146,6 +146,14 @@ export const projects = [
     code: 'https://github.com/Krrish41/drum-kit',
   },
   {
+    id: 'mondrian',
+    name: 'Mondrian',
+    group: 'small',
+    what: 'A painting from 1929 paints itself in thick oil. Its black lines give way like rubber bands, and every area takes a new colour.',
+    live: ['Pull the lines', 'https://krrish41.github.io/Mondrian-Project/'],
+    code: 'https://github.com/Krrish41/Mondrian-Project',
+  },
+  {
     id: 'snake-game',
     name: 'Snake',
     group: 'small',
