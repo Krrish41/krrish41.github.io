@@ -1,0 +1,26 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 17.9,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Every disc is one unit of CPU time"
+    },
+    {
+      "at": 4.3,
+      "text": "When the quantum is used up, the ring turns to the next process"
+    },
+    {
+      "at": 8.4,
+      "text": "Drag the ring to go back in time, and forward again"
+    },
+    {
+      "at": 11.7,
+      "text": "At the end the whole schedule lies on the belt"
+    },
+    {
+      "at": 14,
+      "text": "And the page shows where the time went"
+    }
+  ]
+}
