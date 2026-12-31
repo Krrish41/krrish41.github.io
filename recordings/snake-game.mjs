@@ -54,7 +54,7 @@ async function hitTheWall(page) {
 export default {
   url: 'https://krrish41.github.io/Snake-game/',
   viewport: { width: 960, height: 600 },
-  poster: 5,
+  poster: 6,
   async prepare({ page }) {
     await page.locator('.play').waitFor();
     await page.waitForTimeout(2500);
@@ -72,7 +72,7 @@ export default {
     {
       cue: 'The tiles rise and write the score, and the snake climbs over them',
       async run({ page }) {
-        await playTo(page, 4);
+        await playTo(page, 5);
         await page.waitForTimeout(500);
       },
     },

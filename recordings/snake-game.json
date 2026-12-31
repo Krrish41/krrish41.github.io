@@ -1,17 +1,17 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 12.6,
+  "seconds": 19.8,
   "cues": [
     {
       "at": 0,
       "text": "The snake is the only light on the floor"
     },
     {
-      "at": 4.2,
+      "at": 4.9,
       "text": "The tiles rise and write the score, and the snake climbs over them"
     },
     {
-      "at": 9.9,
+      "at": 16.4,
       "text": "The wall ends the round, and the best score stays in the browser"
     }
   ]
