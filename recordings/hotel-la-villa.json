@@ -1,21 +1,21 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 19,
+  "seconds": 19.2,
   "cues": [
     {
       "at": 0,
       "text": "The pointer opens the night inside the day"
     },
     {
-      "at": 3.2,
+      "at": 3.8,
       "text": "Scrolling leads through the gate into the courtyard"
     },
     {
-      "at": 6.4,
+      "at": 6.8,
       "text": "A guest books a room for tonight. The price is there before"
     },
     {
-      "at": 14.5,
+      "at": 14.7,
       "text": "The manager sees the house: one more window is lit"
     }
   ]
