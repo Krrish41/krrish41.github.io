@@ -20,7 +20,7 @@ from route import EYE, LANE, ROAD_HALF, SCREEN, SCREEN_BOTTOM, SHOTS, SIGNS, Rou
 STILLS = pathlib.Path(__file__).parent.parent / "site" / "videos"
 FRAME = 0.12  # width of the frame around a screen
 SCREEN_LIGHT = 0.22
-WIDE_BEAM, FAR_BEAM = 24000, 44000
+WIDE_BEAM, FAR_BEAM = 27000, 44000
 rng = np.random.default_rng(192)
 route = Route()
 
@@ -48,6 +48,18 @@ def box(size, at=(0, 0, 0)):
     x, y, z = (np.array(size) / 2)
     corners = [(i * x + at[0], j * y + at[1], k * z + at[2]) for k in (-1, 1) for j in (-1, 1) for i in (-1, 1)]
     return corners, [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+
+
+def rounded_post(wide, deep, radius, bottom, top):
+    """Upright post with round edges, also around its upper end."""
+    ring = [(sx * (wide / 2 - radius) + radius * math.cos(t), sy * (deep / 2 - radius) + radius * math.sin(t))
+            for quarter, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)))
+            for t in np.linspace(quarter, quarter + 1, 5) * math.pi / 2]
+    levels = [(bottom, 0.0), (top - radius, 0.0), (top - 0.3 * radius, 0.3 * radius), (top, radius)]
+    points = [(x * (1 - 2 * inset / wide), y * (1 - 2 * inset / deep), z) for z, inset in levels for x, y in ring]
+    n = len(ring)
+    faces = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(levels) - 1) for k in range(n)]
+    return points, faces + [tuple(range((len(levels) - 1) * n, len(levels) * n))]
 
 
 def tube(line, radii, sides=8):
@@ -110,6 +122,7 @@ def height(points, from_edge):
     x, y = points[:, 0], points[:, 1]
     bumps = (fbm(x / 7, y / 7, 4, 1) - 0.5) * 0.7 * smooth((from_edge - 4) / 22)
     hills = 210 * fbm(x / 520, y / 520, 7, 3) ** 2.2 * smooth((from_edge - 90) / 900)
+    hills = hills + (6.0 * fbm(x / 46, y / 46, 5, 11) + 3.5 * fbm(x / 9, y / 9, 3, 12) - 4) * smooth((hills - 12) / 40)  # trees on the ridge
     ditch = -0.22 * smooth(from_edge / 0.8) * smooth((3.0 - from_edge) / 1.6)
     return np.where(from_edge < 0, -0.04, -0.03 + bumps + hills + ditch)
 
@@ -135,15 +148,20 @@ def build_road(lamp):
 def build_ground():
     soil = materials.ground()
     middle = (route.xy.min(0) + route.xy.max(0)) / 2
-    for name, half, step, sink in (("near ground", 420, 1.5, 0.0), ("far ground", 3200, 26, 3.0)):
-        axis = np.arange(-half, half + step, step)
-        x, y = np.meshgrid(axis + middle[0], axis + middle[1])
-        points = np.column_stack([x.ravel(), y.ravel()])
+    half, step = 490, 1.5
+    axis = np.arange(-half, half + step, step)
+    x, y = np.meshgrid(axis, axis)
+    # The far ground is a set of rings, so that a ridge has as many points as the picture has pixels.
+    turn, far = np.meshgrid(np.linspace(0, 2 * np.pi, 2600), np.geomspace(460, 4600, 130))
+    for name, x, y, sink in (("near ground", x, y, 0.0), ("far ground", far * np.cos(turn), far * np.sin(turn), 3.0)):
+        points = np.column_stack([x.ravel(), y.ravel()]) + middle
         edge, _ = beside_road(points)
-        z = height(points, edge) - np.where(edge < 60, 0.12 * (edge < 2.5), 0) - sink * (edge < 380)
-        n = len(axis)
-        i = np.arange(n * n).reshape(n, n)
+        inside = np.abs(points - middle).max(1) < half
+        z = height(points, edge) - 0.12 * (edge < 2.5) - sink * inside
+        i = np.arange(x.size).reshape(x.shape)
         faces = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], axis=-1).reshape(-1, 4)
+        if name == "far ground":
+            faces = faces[:, ::-1]
         add(name, mesh(name, np.column_stack([points, z]), faces, True), soil)
     # A fine strip closes the gap between the coarse ground and the edge of the asphalt.
     for side in (-1, 1):
@@ -193,22 +211,28 @@ def tuft(blades, tall, spread):
 
 
 def build_grass():
-    green = materials.leaves("grass", (0.030, 0.050, 0.012), (0.120, 0.105, 0.040))
-    count = int((route.s[-1] - route.s[0]) * 60)
-    s = rng.uniform(route.s[0], route.s[-1], count)
-    side = rng.choice([-1, 1], count)
-    away = 0.25 + rng.gamma(1.6, 2.1, count)
-    xy = route.at(s, side * (ROAD_HALF + np.where(side > 0, route.lay_by(s), 0) + away))
-    edge, _ = beside_road(xy)
-    keep = (edge > 0.15) & (fbm(xy[:, 0] / 2.2, xy[:, 1] / 2.2, 3, 8) > 0.36)
-    xy, edge = xy[keep], edge[keep]
-    points = np.column_stack([xy, height(xy, edge)])
-    sizes = 0.6 + 0.7 * rng.random(len(points))
-    kind = rng.integers(0, 6, len(points))
-    for k in range(6):
-        data = mesh(f"grass {k}", *tuft(46, 0.17 + 0.05 * k, 0.05 + 0.012 * k))
-        data.materials.append(green)
-        scatter(f"grass {k}", data, points[kind == k], sizes[kind == k])
+    green = materials.leaves("grass", (0.034, 0.054, 0.013), (0.150, 0.125, 0.050))
+    length = route.s[-1] - route.s[0]
+    # Tall tufts stand in the field, a low carpet fills the ground between them and thins out in the gravel.
+    for name, per_metre, start, shape, wide, kinds, low, high in (
+            ("grass", 85, 0.35, 1.7, 1.9, [(46, 0.15 + 0.045 * k, 0.05 + 0.012 * k) for k in range(6)], 0.5, 1.3),
+            ("low grass", 120, -0.02, 1.25, 1.7, [(38, 0.05 + 0.018 * k, 0.09) for k in range(4)], 0.5, 1.4)):
+        count = int(length * per_metre)
+        s = rng.uniform(route.s[0], route.s[-1], count)
+        side = rng.choice([-1, 1], count)
+        away = start + rng.gamma(shape, wide, count)
+        xy = route.at(s, side * (ROAD_HALF + np.where(side > 0, route.lay_by(s), 0) + away))
+        edge, _ = beside_road(xy)
+        patch = fbm(xy[:, 0] / 2.6, xy[:, 1] / 2.6, 4, 8)
+        keep = (edge > 0.04) & (rng.random(count) < 0.25 + 1.6 * smooth((patch - 0.28) / 0.35)) & (rng.random(count) < 0.30 + smooth(edge / 0.8))
+        xy, edge, patch = xy[keep], edge[keep], patch[keep]
+        points = np.column_stack([xy, height(xy, edge)])
+        sizes = low + (high - low) * np.clip(0.55 * rng.random(len(points)) + 0.9 * (patch - 0.25), 0, 1)
+        kind = rng.integers(0, len(kinds), len(points))
+        for k, form in enumerate(kinds):
+            data = mesh(f"{name} {k}", *tuft(*form))
+            data.materials.append(green)
+            scatter(f"{name} {k}", data, points[kind == k], sizes[kind == k])
 
 
 def tree(tall):
@@ -272,13 +296,15 @@ def build_trees():
 
 
 def build_posts(lamp):
-    white = materials.plain("post", (0.20, 0.20, 0.195), 0.9)
+    white = materials.dirty_white("post", (0.135, 0.135, 0.13))
     red = materials.reflector("post reflector", (1.0, 0.16, 0.05), lamp, 420, 9)
-    data = mesh("post", *join([box((0.11, 0.045, 0.95), (0, 0, 0.42)), box((0.075, 0.012, 0.15), (0, -0.026, 0.74))]))
+    body = rounded_post(0.11, 0.05, 0.014, -0.05, 0.90)
+    data = mesh("post", *join([body, box((0.07, 0.006, 0.15), (0, -0.0265, 0.74))]))
     data.materials.append(white)
     data.materials.append(red)
-    for polygon in data.polygons[6:]:
+    for polygon in data.polygons[len(body[1]):]:
         polygon.material_index = 1
+    data.shade_auto_smooth(angle=0.7) if hasattr(data, "shade_auto_smooth") else None
     for s in np.arange(route.s[0], route.s[-1], 10.0):
         for side in (-1, 1):
             extra = float(route.lay_by(s)) if side > 0 else 0
@@ -391,7 +417,11 @@ def build_far_lights():
 def build_haze():
     low, high = route.xy.min(0) - 160, route.xy.max(0) + 160
     size, middle = high - low, (low + high) / 2
-    add("haze", mesh("haze", *box((*size, 34), (*middle, 15))), materials.haze(0.0018))
+    add("haze", mesh("haze", *box((*size, 34), (*middle, 15))), materials.haze("haze"))
+    # In the morning a low layer lies in the fields behind the last screen. Its top is below the eyes of the rider.
+    way = route.at(np.arange(route.stops[-1] + 34, route.s[-1], 5.0), 0.0)
+    low, high = way.min(0) - 170, way.max(0) + 170
+    add("mist", mesh("mist", *box((*(high - low), 1.6), (*((low + high) / 2), 0.25))), materials.haze("mist"))
 
 
 def spot(name, watts, degrees, blend, color):
@@ -415,6 +445,11 @@ def aim(thing, place, heading, down):
 def set_view(s, shot, camera, lamps):
     for i, name in enumerate(SIGNS):
         bpy.data.materials[name].node_tree.nodes["power"].outputs[0].default_value = SCREEN_LIGHT * route.power(i, s)
+    morning = route.morning(s)
+    bpy.context.scene.world.node_tree.nodes["morning"].outputs[0].default_value = morning ** 2.4
+    for name, density in (("haze", 0.0018 + 0.0045 * morning ** 2), ("mist", 0.030 * max(0.0, morning - 0.2) / 0.8)):
+        bpy.data.materials[name].node_tree.nodes["density"].outputs[0].default_value = density
+        bpy.data.objects[name].hide_render = density == 0
     level = route.lamp(s)
     for material in bpy.data.materials:
         for node in material.node_tree.nodes:
@@ -427,6 +462,7 @@ def set_view(s, shot, camera, lamps):
     camera.data.lens, camera.data.shift_y = lens, shift
     ahead = route.at(s + 11, LANE) - eye
     ride = math.atan2(ahead[1], ahead[0])
+    ride += 0.6 * math.remainder(heading - ride, 2 * math.pi)  # the light sits on the handlebar and follows the look
     lamp = eye + 0.45 * np.array([math.cos(ride), math.sin(ride)])
     for light, down in zip(lamps, (0.085, 0.055)):
         aim(light, (*lamp, 1.02), ride, down)
@@ -495,9 +531,9 @@ def build(scene):
     camera.data.sensor_width, camera.data.sensor_fit = 36, "HORIZONTAL"
     camera.data.clip_end = 6000
     scene.camera = camera
-    lamps = [spot("wide beam", WIDE_BEAM, 66, 1.0, (1.0, 0.93, 0.82)), spot("far beam", FAR_BEAM, 26, 1.0, (1.0, 0.95, 0.87))]
+    lamps = [spot("wide beam", WIDE_BEAM, 84, 1.0, (1.0, 0.93, 0.82)), spot("far beam", FAR_BEAM, 26, 1.0, (1.0, 0.95, 0.87))]
     scene.world = bpy.data.worlds.new("sky")
-    materials.sky(scene.world, float(route.heading(route.stops[0])) - 0.32)
+    materials.sky(scene.world, float(route.heading(route.stops[0])) - 0.32, float(route.heading(route.s[-1])) + 0.16)
     build_road(lamps[0])
     build_ground()
     build_grass()

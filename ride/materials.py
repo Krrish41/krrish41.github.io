@@ -122,14 +122,15 @@ def asphalt(lamp):
 
     rough = n.ramp(patches, 0.3, 0.75, 0.24, 0.42)
     rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", damp, 0.10))
-    rough = n.math("MULTIPLY_ADD", water, n.math("SUBTRACT", 0.035, rough), rough)
+    rough = n.math("MULTIPLY_ADD", water, n.math("SUBTRACT", 0.06, rough), rough)
 
     rough = n.math("MULTIPLY", rough, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", seam, 0.45)))
 
     dry = n.math("SUBTRACT", 1.0, n.math("MULTIPLY", water, 0.985))
     grain = n.add("ShaderNodeBump", Strength=n.math("MULTIPLY", dry, 0.8), Distance=0.004,
                   Height=n.math("ADD", stones, n.math("MULTIPLY", sand, 0.5)))
-    waves = n.add("ShaderNodeBump", Strength=0.35, Distance=0.02, Height=n.noise(p, 1.7, 3.0), Normal=grain)
+    ripples = n.add("ShaderNodeBump", Strength=0.30, Distance=0.006, Height=n.noise(p, 7.0, 2.0), Normal=grain)
+    waves = n.add("ShaderNodeBump", Strength=0.45, Distance=0.02, Height=n.noise(p, 1.7, 3.0), Normal=ripples)
     n.surface(n.add("ShaderNodeBsdfPrincipled", Base_Color=color, Roughness=rough, IOR=1.4, Normal=waves,
                     Emission_Color=(1, 1, 0.95), Emission_Strength=n.math("MULTIPLY", paint, n.glow_back(lamp, 1.2))))
     return material
@@ -139,8 +140,8 @@ def ground():
     material, n = new("ground")
     p = n.position()
     broad, fine = n.noise(p, 0.6, 6.0, 0.6), n.noise(p, 22.0, 6.0, 0.7)
-    color = n.mix(broad, (0.018, 0.015, 0.010), (0.022, 0.030, 0.012))
-    color = n.mix(n.ramp(fine, 0.5, 0.75), color, (0.060, 0.052, 0.040))
+    color = n.mix(broad, (0.050, 0.043, 0.026), (0.046, 0.056, 0.022))
+    color = n.mix(n.ramp(fine, 0.5, 0.75), color, (0.110, 0.096, 0.072))
     bump = n.add("ShaderNodeBump", Strength=0.9, Distance=0.05, Height=fine)
     n.surface(n.add("ShaderNodeBsdfPrincipled", Base_Color=color, Roughness=0.8, Normal=bump))
     return material
@@ -148,7 +149,10 @@ def ground():
 
 def leaves(name, dark, light):
     material, n = new(name)
-    color = n.mix(n.add("ShaderNodeObjectInfo", out="Random"), dark, light)
+    # Neighbours are alike, because soil and water change slowly from place to place.
+    place = n.noise(n.add("ShaderNodeObjectInfo", out="Location"), 0.35, 3.0)
+    own = n.add("ShaderNodeObjectInfo", out="Random")
+    color = n.mix(n.math("MULTIPLY_ADD", own, 0.5, n.ramp(place, 0.3, 0.7, 0.0, 0.5)), dark, light)
     body = n.add("ShaderNodeBsdfPrincipled", Base_Color=color, Roughness=0.45)
     through = n.add("ShaderNodeBsdfTranslucent", Color=color)
     n.surface(n.add("ShaderNodeMixShader", i0=0.3, i1=body, i2=through))
@@ -185,14 +189,26 @@ def beam(lamp):
     n.add("ShaderNodeOutputLight", Surface=n.add("ShaderNodeEmission", Color=(1, 1, 1), Strength=even))
 
 
-def haze(density):
-    material, n = new("haze")
+def dirty_white(name, color):
+    """Painted plastic with splashed soil at the foot."""
+    material, n = new(name)
+    z = n.add("ShaderNodeSeparateXYZ", out="Z", Vector=n.add("ShaderNodeTexCoord", out="Object"))
+    spots = n.noise(n.position(), 28.0, 6.0, 0.7)
+    dirt = n.ramp(n.math("ADD", z, n.math("MULTIPLY", n.math("SUBTRACT", spots, 0.5), 0.75)), 0.02, 0.62, 0.92, 0.10)
+    n.surface(n.add("ShaderNodeBsdfPrincipled", Base_Color=n.mix(dirt, color, (0.045, 0.036, 0.024)), Roughness=0.75, Specular_IOR_Level=0.25))
+    return material
+
+
+def haze(name):
+    """Thin mist. Its density is the value "density", which changes during the ride."""
+    material, n = new(name)
+    density = n.add("ShaderNodeValue", settings={"name": "density"})
     n.add("ShaderNodeOutputMaterial", Volume=n.add("ShaderNodeVolumeScatter", Color=(0.86, 0.92, 1.0), Density=density, Anisotropy=0.55))
     return material
 
 
-def sky(world, town):
-    """Night sky with the glow of a town behind the hills, in the direction `town`."""
+def sky(world, town, sun):
+    """Night sky with the glow of a town behind the hills, and the morning that replaces it. `town` and `sun` are directions."""
     n = Nodes(world.node_tree)
     way = n.add("ShaderNodeTexCoord", out="Generated")
     xyz = n.tree.nodes.new("ShaderNodeSeparateXYZ")
@@ -207,4 +223,12 @@ def sky(world, town):
     layer = n.add("ShaderNodeCombineXYZ", X=n.math("DIVIDE", xyz.outputs["X"], flat), Y=n.math("DIVIDE", xyz.outputs["Y"], flat), Z=0.0)
     cloud = n.ramp(n.noise(layer, 0.55, 7.0, 0.58, 0.4), 0.46, 0.72)
     color = n.mix(n.math("MULTIPLY", cloud, 0.75), color, (0.010, 0.014, 0.022))
+    night = n.add("ShaderNodeVectorMath", settings={"operation": "SCALE"}, i0=color, Scale=1.28)
+
+    day = n.mix(n.ramp(up, 0.0, 0.55), (0.60, 0.68, 0.82), (0.17, 0.29, 0.50))
+    toward = n.add("ShaderNodeVectorMath", out="Value", settings={"operation": "DOT_PRODUCT"}, i0=way, i1=(math.cos(sun), math.sin(sun), 0))
+    light_ = n.math("MULTIPLY", n.ramp(toward, 0.55, 1.0), n.ramp(up, 0.0, 0.30, 1.0, 0.0))
+    day = n.mix(n.math("MULTIPLY", cloud, 0.5), day, (0.62, 0.56, 0.60))
+    day = n.mix(n.math("MULTIPLY", light_, 0.85), day, (1.75, 0.98, 0.56))
+    color = n.mix(n.add("ShaderNodeValue", settings={"name": "morning"}), night, day)
     n.add("ShaderNodeOutputWorld", Surface=n.add("ShaderNodeBackground", Color=color, Strength=1.0))

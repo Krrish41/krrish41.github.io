@@ -22,6 +22,8 @@ python scene.py --shot tall --out frames/tall
 python encode.py --wide frames/wide --tall frames/tall --out ../site/ride
 ```
 
+`encode.py` also lets the last frames run into the background color of the page, and saves the first frame of each set as a poster.
+
 Frames that exist are skipped, so an interrupted run goes on where it stopped. For a quick look, use fewer pixels and samples: `--frames 40-60:5 --width 960 --samples 64`.
 
 ## How recording and picture fit together

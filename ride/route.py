@@ -14,7 +14,8 @@ LANE = 1.8  # traffic keeps left in India
 EYE = 1.4
 FIRST_STOP = 95.0
 LEG = 130.0
-END = 170.0  # road after the last stop
+RIDE_OUT = 110.0  # way after the last stop, into the morning
+END = 430.0  # road after the last stop, more than anybody sees
 STEP = 0.25
 
 
@@ -34,8 +35,8 @@ class Shot:
 
 
 SHOTS = {
-    "wide": Shot(1600, 900, 27, 0.55, (0.32, 0.37), 0.44, 44, 62, 14, 30),
-    "tall": Shot(720, 1480, 34, 0.90, (0.50, 0.20), 0.34, 22, 31, 7, 15),
+    "wide": Shot(1600, 900, 27, 0.55, (0.32, 0.37), 0.44, 44, 62, 14, 38),
+    "tall": Shot(720, 1480, 34, 0.90, (0.50, 0.20), 0.34, 22, 31, 7, 19),
 }
 STOP_DISTANCE = 16.0
 
@@ -91,6 +92,11 @@ class Route:
         on = 1.0 if i == 0 else float(smooth((s - self.stops[i - 1] - 9) / 12))
         return 0.0 if s > self.stops[i] + 45 else on
 
+    def morning(self, s):
+        """0 at night, 1 at the end of the ride. The first light shows a little before the last stop."""
+        early = 0.16 * float(smooth((s - self.stops[-2] - 30) / 100))
+        return early + (1 - early) * float(smooth((s - self.stops[-1] - 4) / (RIDE_OUT - 8)))
+
     def lamp(self, s):
         """Brightness of the bicycle light, 0 to 1. It runs on a hub dynamo, so it gets weaker when the ride stops."""
         dim = max(float(smooth((s - stop + 13) / 12) * smooth((stop + 9 - s) / 8)) for stop in self.stops)
@@ -106,7 +112,7 @@ class Route:
             stops.append([len(places), len(places) + shot.stop - 1])
             places += list(np.linspace(stop - creep / 2, stop + creep / 2, shot.stop, endpoint=False))
             start = stop + creep / 2
-        places += list(self._ease(start, self.stops[-1] + END - 60, shot.last, to_rest=False))
+        places += list(self._ease(start, self.stops[-1] + RIDE_OUT, shot.last, to_rest=False))
         return np.array(places), stops
 
     @staticmethod
@@ -128,6 +134,14 @@ class Route:
         stop_lens = shot.screen_share * 36 * STOP_DISTANCE / SCREEN[0]
         lens, u, horizon = shot.lens, 0.5, shot.horizon
         ratio = shot.height / shot.width
+        # A lit screen that is still far away stays in the picture, away from its edge.
+        for i, stop in enumerate(self.stops):
+            if s < stop and self.power(i, s) > 0:
+                to_sign = self.signs[i] - eye
+                aside = (np.arctan2(to_sign[1], to_sign[0]) - heading + np.pi) % (2 * np.pi) - np.pi
+                limit = np.arctan(0.25 * 36 / lens)
+                share = 1.0 if i == 0 else smooth((s - self.stops[i - 1] - 25) / 35)
+                heading += share * max(0.0, aside - limit)
         for i, stop in enumerate(self.stops):
             weight = smooth((s - stop + 62) / 58) if s <= stop else 1 - smooth((s - stop - 0.5) / 11)
             if weight == 0 or s < stop - 62:

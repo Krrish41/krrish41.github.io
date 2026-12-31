@@ -77,7 +77,6 @@ def main():
             if node.type in ("OUTPUT_MATERIAL", "OUTPUT_WORLD"):
                 for link in node.inputs[0].links:
                     tree.links.remove(link)
-    bpy.data.objects["haze"].hide_render = True
     scene.cycles.max_bounces = 0
     scene.cycles.sample_clamp_direct = 1.0
 
@@ -85,6 +84,8 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         for frame in args.frames:
             ride.set_view(places[frame], shot, camera, lamps)
+            for name in ("haze", "mist"):
+                bpy.data.objects[name].hide_render = True
             corners = ride.corners_in_picture(camera, places[frame], scene.render.resolution_x, scene.render.resolution_y)
             scene.render.filepath = str(pathlib.Path(folder) / "mask.png")
             bpy.ops.render.render(write_still=True)

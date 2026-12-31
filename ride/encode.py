@@ -13,16 +13,26 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-from route import SHOTS, SIGNS, Route
+from route import SHOTS, SIGNS, Route, smooth
 
 LIMIT_MB = {"wide": 7.0, "tall": 2.5}
+PAGE = (0xDF, 0xE8, 0xF6)
 
 
 def encode(job):
-    source, target, quality = job
+    source, target, quality, fade = job
     with Image.open(source) as picture:
-        picture.convert("RGB").save(target, "WEBP", quality=quality, method=6)
+        pixels = np.asarray(picture.convert("RGB"), float)
+    pixels += (np.array(PAGE) - pixels) * fade
+    picture = Image.fromarray(pixels.round().astype(np.uint8))
+    # The last picture is the plain page color. Without loss, because one step beside it would show as an edge.
+    picture.save(target, "WEBP", quality=quality, method=6, lossless=fade == 1)
     return target.stat().st_size
+
+
+def fade(frame, count, length):
+    """Share of the page color in a picture: the last ones run into the background of the page."""
+    return float(smooth((frame - (count - 1 - length)) / length))
 
 
 def main():
@@ -50,11 +60,13 @@ def main():
         target.mkdir(parents=True, exist_ok=True)
         for old in target.glob("*.webp"):
             old.unlink()
-        jobs = [(folder / f"{frame:04d}.png", target / f"{i:04d}.webp", args.quality) for i, frame in enumerate(frames)]
+        places, stops = Route().frames(SHOTS[name])
+        length = SHOTS[name].last * 0.45
+        jobs = [(folder / f"{frame:04d}.png", target / f"{i:04d}.webp", args.quality, fade(frame, len(places), length)) for i, frame in enumerate(frames)]
+        encode((folder / f"{frames[0]:04d}.png", args.out / f"poster-{name}.webp", 80, 0.0))
         with ThreadPoolExecutor(6) as pool:
             sizes = list(pool.map(encode, jobs))
 
-        _, stops = Route().frames(SHOTS[name])
         numbers = np.array(frames)
         inside = [np.flatnonzero((numbers >= a) & (numbers <= b)) for a, b in stops]
         manifest["sets"][name] = {"width": width, "height": height, "count": len(frames)}
