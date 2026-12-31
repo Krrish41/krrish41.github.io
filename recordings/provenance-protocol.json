@@ -1,22 +1,23 @@
 {
-  "recorded": "2026-12-31",
-  "seconds": 17.2,
+  "recorded": "2027-01-01",
+  "seconds": 19.4,
+  "note": "Recorded on my computer with a private chain, a test wallet and sample pieces, because a mint on SCAI Mainnet costs real money.",
   "cues": [
     {
       "at": 0,
-      "text": "Name the piece and describe it"
+      "text": "Every piece is a seal. Its 64 teeth are the transaction that made it"
     },
     {
-      "at": 5.6,
-      "text": "Set a price and choose a picture"
+      "at": 2.9,
+      "text": "A new one needs a picture, a name and a price"
     },
     {
-      "at": 10.2,
-      "text": "Before anything is uploaded or paid, the site tries the transaction out"
+      "at": 8.4,
+      "text": "The mint cuts its teeth, and it is for sale"
     },
     {
-      "at": 14.7,
-      "text": "The test wallet is empty, so it stops here and says why"
+      "at": 12.4,
+      "text": "A second wallet buys it, and the line reaches the new owner"
     }
   ]
 }

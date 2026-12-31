@@ -33,8 +33,8 @@ export default {
       async run({ scrollTo, moveTo, wait }) {
         await scrollTo(1.95 * HEIGHT, 1300);
         await wait(300);
-        // The pointer is in its place before the flours come, otherwise it wipes a line through them.
-        await Promise.all([scrollTo(5.6 * HEIGHT, 1900), moveTo(845, 300, 1500)]);
+        // The pointer is in its place before the flours come, so that it wipes nothing off them.
+        await Promise.all([scrollTo(5.6 * HEIGHT, 1900), moveTo(985, 300, 1500)]);
         await wait(300);
       },
     },

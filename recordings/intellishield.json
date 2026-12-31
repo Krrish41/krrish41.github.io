@@ -1,0 +1,22 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 19.1,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Every light is a request. People pass the shield, bots bounce off"
+    },
+    {
+      "at": 2.3,
+      "text": "The attack grows to more than a thousand requests per second"
+    },
+    {
+      "at": 6.8,
+      "text": "Whoever sends like a script is blocked after a few seconds"
+    },
+    {
+      "at": 13.7,
+      "text": "Measured: 1,179 of 1,800 generated attackers were refused, and none of 1,576 real visitors"
+    }
+  ]
+}

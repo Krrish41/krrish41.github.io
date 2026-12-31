@@ -15,12 +15,12 @@ export default {
   poster: 0.3,
   quality: { h264: 28, av1: 46 },
 
-  async prepare({ page, moveTo, wait }) {
+  async prepare({ page, point, wait }) {
     // The first command loads the engine, about 7 MB. That wait is not part of the recording.
     await page.evaluate(() => window.csEngine.call('execute', 'true', 'both'));
     // The page draws a ring around the pointer. In the video the pointer of the recorder is enough.
     await page.addStyleTag({ content: '#custom-cursor-dot, #custom-cursor-ring { display: none !important; }' });
-    await moveTo(300, 400, 50); // beside the animal, so that the first picture shows all of it
+    await point('#skin-reveal', 50); // on a button there is no lens, so the first picture shows the whole animal
     await wait(2500);
   },
 
@@ -37,20 +37,22 @@ export default {
     },
     {
       cue: 'An intruder looks around, and the skin takes the command',
-      run: (tools) => command(tools, 'uname -a', 1900),
+      run: (tools) => command(tools, 'uname -a', 2300),
     },
     {
       cue: 'Without the skin: what the engine wrote down',
-      async run({ click, wait }) {
+      async run({ page, click, moveTo, wait }) {
         await click('#drawer-dismiss-btn', 400);
-        await click('#skin-reveal', 500);
-        await wait(1900);
+        const button = await page.locator('#skin-reveal').boundingBox();
+        await moveTo(button.x + button.width / 2, button.y - 190, 450); // over the animal, not over the small text
+        await click('#skin-reveal', 250);
+        await wait(2600);
         await click('#skin-reveal', 50);
       },
     },
     {
       cue: 'The attempt to read the password hashes is recognised and becomes a firewall rule',
-      run: (tools) => command(tools, 'cat /etc/shadow', 3200),
+      run: (tools) => command(tools, 'cat /etc/shadow', 4000),
     },
   ],
 };

@@ -1,6 +1,6 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 22.6,
+  "seconds": 20.5,
   "note": "Recorded on the live page. The five lines are a real answer of the model, only the wait for it is cut to half a second.",
   "cues": [
     {
@@ -8,15 +8,15 @@
       "text": "Words that look like spam get heavy, and at 45 points the wire snaps"
     },
     {
-      "at": 5.4,
+      "at": 4.9,
       "text": "Each one comes with points, the reason and a fix"
     },
     {
-      "at": 8.5,
+      "at": 7.6,
       "text": "IBM Granite writes five new lines, and each is weighed as well"
     },
     {
-      "at": 13.3,
+      "at": 12.3,
       "text": "The light line holds and flies into the inbox"
     }
   ]
