@@ -106,7 +106,7 @@ try {
   await recording.prepare?.(tools);
   await page.mouse.move(mouse.x, mouse.y);
 
-  await rm(frameFolder, { recursive: true, force: true });
+  await rm(frameFolder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // a virus scanner may hold a file
   await mkdir(frameFolder, { recursive: true });
   const writes = [];
   if (!rehearse) {
@@ -127,7 +127,10 @@ try {
     await step.run(tools);
   }
   const seconds = +((Date.now() - started) / 1000).toFixed(1);
-  if (!rehearse) await page.screencast.stop();
+  if (!rehearse) {
+    await page.waitForTimeout(600); // the last frames are still on their way
+    await page.screencast.stop();
+  }
   await Promise.all(writes);
   if (rehearse) await page.screenshot({ path: path.join(frameFolder, 'last.png') });
   console.log(`${name}: ${seconds} s, ${frames.length} frames, ${cues.length} cues`);
@@ -143,7 +146,9 @@ try {
 }
 
 async function save(started, seconds) {
-  // Frames arrive only when something changes, so each one is shown until the next.
+  // Frames arrive only when something changes, so each one is shown until the next. On a busy page
+  // some overtake others on the way here, and in the wrong order they would make the video longer than it was.
+  frames.sort((a, b) => a.timestamp - b.timestamp);
   const end = started + seconds * 1000;
   const used = frames.filter((frame, i) => (frames[i + 1]?.timestamp ?? Infinity) > started && frame.timestamp < end);
   const lines = used.flatMap((frame, i) => {
@@ -151,6 +156,8 @@ async function save(started, seconds) {
     return [`file '${frame.file}'`, `duration ${Math.max(0.001, shown / 1000).toFixed(4)}`];
   });
   await writeFile(path.join(frameFolder, 'frames.txt'), [...lines, `file '${used.at(-1).file}'`].join('\n'));
+  const shown = lines.filter(line => line.startsWith('duration')).reduce((sum, line) => sum + Number(line.split(' ')[1]), 0);
+  if (Math.abs(shown - seconds) > 0.3) throw new Error(`the frames take ${shown.toFixed(1)} s and the steps ${seconds} s, so the lines would not fit the picture`);
   const recorded = new Date().toLocaleDateString('sv');
   await writeFile(path.join(frameFolder, 'recording.json'), JSON.stringify({ recorded, seconds, note: recording.note, cues }));
 }
