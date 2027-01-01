@@ -2,7 +2,7 @@
 // The engine is the real one, it reads the file in the browser. Only the picture of the file at the pointer is drawn here,
 // because a headless browser has no desktop that a file could come from.
 const NAME = 'Cybersecurity Framework 2.0.pdf';
-const SOURCE = 'https://raw.githubusercontent.com/Krrish41/adobe_1b/master/documents/NIST.CSWP.29.pdf';
+const SOURCE = 'https://raw.githubusercontent.com/Krrish41/adobe_1b/main/documents/NIST.CSWP.29.pdf';
 
 function carryFile(name) {
   const file = document.createElement('div');
