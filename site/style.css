@@ -202,7 +202,8 @@ body:has(.report) header { justify-content: flex-end; }
 
 .screen { --caption: 2.5rem; position: relative; }
 .screen:not(:has(video)) { --caption: 0rem; }
-.screen > :is(img, video) { width: 100%; aspect-ratio: 16 / 10; border: 10px solid var(--color-text); border-radius: 6px; }
+/* With "auto" the shape counts inside the border, so that the picture fills it. */
+.screen > :is(img, video) { width: 100%; aspect-ratio: auto 16 / 10; border: 10px solid var(--color-text); border-radius: 6px; }
 .screen > img { background: var(--color-text); box-shadow: 0 1.5rem 3rem -1.25rem rgb(24 33 58 / 0.45); }
 .map .screen::before { content: ''; position: absolute; z-index: -1; inset: calc(100% - var(--caption) - 4px) 0 auto; height: calc(5rem + 21rem * var(--low, 0.5)); background: linear-gradient(rgb(24 33 58 / 0.3), rgb(24 33 58 / 0.12) 45%, rgb(24 33 58 / 0)); transform: skewX(-48deg); transform-origin: 0 0; pointer-events: none; }
 .about-it, .small li > :not(.screen) { position: relative; z-index: 1; }

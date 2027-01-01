@@ -1,0 +1,22 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 18.3,
+  "cues": [
+    {
+      "at": 0,
+      "text": "Drag a task to the top, or move it with the arrow keys"
+    },
+    {
+      "at": 3,
+      "text": "Add a task with a due date and high priority"
+    },
+    {
+      "at": 10,
+      "text": "Press Ctrl K and type what you want to see: only overdue tasks"
+    },
+    {
+      "at": 13.4,
+      "text": "All of them again, in the dark theme"
+    }
+  ]
+}
