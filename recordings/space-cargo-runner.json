@@ -1,6 +1,6 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 20.6,
+  "seconds": 20.4,
   "note": "The real game on a local server, with sample pilots and a sample wallet. A small script steers. The middle of the run is skipped.",
   "cues": [
     {
@@ -12,11 +12,11 @@
       "text": "Start the engine and fly out into the run"
     },
     {
-      "at": 9.3,
+      "at": 9,
       "text": "Later in the same run: faster, and closer"
     },
     {
-      "at": 16,
+      "at": 15.7,
       "text": "The server has flown the run again: first place"
     }
   ]

@@ -10,12 +10,20 @@ async function press({ page, point, wait }, name, ms) {
 }
 
 export default {
-  url: 'https://krrish41.github.io/Shiftzen/',
+  // SITE=http://localhost:5323/ records a build on this computer.
+  url: process.env.SITE ?? 'https://shiftzen.vercel.app/',
   viewport: { width: 1200, height: HEIGHT },
   poster: 3.6,
   quality: { h264: 28, av1: 42 },
 
-  async prepare({ page, wait, moveTo }) {
+  async prepare({ page, wait, moveTo, scrollTo }) {
+    await page.waitForSelector('html.is-ready');
+    await page.waitForTimeout(2000);
+    // A new browser draws every box for the first time and stops shortly for it. So it has seen the page once before.
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    await scrollTo(end, 9000);
+    await scrollTo(0, 100);
+    await page.reload();
     await page.waitForSelector('html.is-ready');
     await wait(4000);
     const box = await page.getByRole('button', { name: 'Add one washing machine', exact: true }).boundingBox();
@@ -33,12 +41,12 @@ export default {
       },
     },
     {
-      cue: 'Scrolling closes the truck and drives it through the night',
+      cue: 'The list folds down like the side of a truck, and the drive goes through the night',
       async run({ page, scrollTo, moveTo, wait }) {
         const top = (part) => page.evaluate((selector) => document.querySelector(selector).offsetTop, part);
-        await Promise.all([scrollTo(await top('.from'), 1100), moveTo(1000, 420, 900)]);
-        await wait(350);
-        await scrollTo(await top('.to'), 6000);
+        // Half a screen past the start of the address, because nothing moves there before.
+        await Promise.all([scrollTo(await top('.from') + 0.5 * HEIGHT, 2300), moveTo(1000, 420, 900)]);
+        await scrollTo(await top('.to'), 5600);
         await wait(200);
       },
     },
@@ -52,11 +60,17 @@ export default {
     },
     {
       cue: 'Quotes side by side: the cheapest transport is not the cheapest move',
-      async run({ page, scrollTo, moveTo, wait }) {
+      async run({ page, scrollTo, moveTo, point, wait }) {
         // The first row of amounts starts right below the menu.
         const end = await page.evaluate(() => document.querySelector('.quotes .costs').getBoundingClientRect().top + scrollY - 52);
         await Promise.all([scrollTo(end, 1500), moveTo(720, 430, 1300)]);
-        await wait(2300);
+        await wait(300);
+        // Packing and GST, the two parts that turn the order of the prices around.
+        const parts = page.locator('.bar').first().locator('span');
+        await point(parts.nth(1), 500);
+        await wait(1100);
+        await point(parts.last(), 600);
+        await wait(1900);
       },
     },
   ],

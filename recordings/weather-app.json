@@ -1,18 +1,22 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 15.7,
+  "seconds": 22.3,
   "cues": [
     {
       "at": 0,
-      "text": "Real rain at the time of the recording. Wipe the glass to see through"
+      "text": "Drops run down the glass and around the number. Wipe to see through"
     },
     {
-      "at": 4,
-      "text": "Search any city in the world"
+      "at": 3.7,
+      "text": "Snow settles on the digits"
     },
     {
-      "at": 9.3,
-      "text": "Play the next hours, the sun moves as it does there"
+      "at": 9.4,
+      "text": "The search forgives typing mistakes"
+    },
+    {
+      "at": 16.1,
+      "text": "Play the next 24 hours: sun, moon and clouds move as they do there"
     }
   ]
 }

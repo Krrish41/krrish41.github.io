@@ -1,6 +1,5 @@
 // The name in the sky, behind the hills and the trees. The canvas draws the letters of the <h1> where the page has put them,
 // cut out with the mask of the sky for the same picture, and lit by the lamp like a road sign.
-const masks = { wide: 31, tall: 16 }; // so many of the first pictures have a mask
 
 export function startTitle(intro, view, set, changed, signal) {
   const heading = intro.querySelector('h1');
@@ -18,7 +17,7 @@ export function startTitle(intro, view, set, changed, signal) {
     .then(createImageBitmap)
     .then(sky => { skies.set(n, sky); intro.setAttribute('data-drawn', ''); changed(); });
   loadSky(0).then(() => addEventListener('scroll', () => {
-    for (let n = 1; n < masks[view]; n++) loadSky(n).catch(() => {});
+    for (let n = 1; n < set.skies; n++) loadSky(n).catch(() => {});
   }, { once: true, passive: true, signal })).catch(() => {});
   document.fonts.ready.then(() => { if (!signal.aborted) { read(); changed(); } });
 

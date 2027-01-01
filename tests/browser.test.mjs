@@ -60,7 +60,7 @@ test('every caption fits between its screen and the text below, from 360 to 1920
   for (const width of [360, 390, 768, 1000, 1100, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(100);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.caption')].filter(caption =>
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main .caption')].filter(caption =>
       Math.max(...[...caption.children].map(line => line.getBoundingClientRect().bottom)) > caption.getBoundingClientRect().bottom + 1).map(caption => caption.closest('[id]').id)), [], `at ${width} px`);
   }
   await close();
@@ -87,7 +87,11 @@ test('text is at least 14 px in at most six sizes, and everything to tap is at l
       const texts = [...document.querySelectorAll('body *')].filter(element => [...element.childNodes].some(node => node.nodeType === 3 && node.data.trim()));
       const targets = [...document.querySelectorAll('a, button, summary')].filter(element => element.checkVisibility() && !element.closest('p:not(.links)'));
       return {
-        sizes: texts.map(element => parseFloat(getComputedStyle(element).fontSize)),
+        // The lettering on the signs of the last scene belongs to the picture. On the screen there, --k makes up for its size.
+        sizes: texts.filter(element => !element.closest('[data-scene] .links')).map(element => {
+          const style = getComputedStyle(element);
+          return Math.round(parseFloat(style.fontSize) / (Number(style.getPropertyValue('--k')) || 1) * 100) / 100;
+        }),
         small: targets.filter(element => { const { width, height } = element.getBoundingClientRect(); return height < 44 || width < 44; }).map(element => element.textContent.trim()),
       };
     });
@@ -214,8 +218,10 @@ test('going up and down the small things quickly stops no recording for good', a
   await inOneGo(page, [['point', 1], ['point', 2], ['point', 1], ['point', 2]]);
   await page.waitForTimeout(400);
   await inOneGo(page, [['point', 1]]);
-  await page.waitForTimeout(400);
-  assert.ok(await isPlaying(page.locator('.small li:has(.screen)').nth(1).locator('video')));
+  const second = page.locator('main .small li:has(.screen)').nth(1).locator('video');
+  await second.evaluate(video => new Promise(done => video.addEventListener('timeupdate', () => video.currentTime > 0.1 && !video.paused && done())));
+  await page.waitForTimeout(600); // and it stays so
+  assert.ok(!await second.evaluate(video => video.paused));
   await close();
 });
 

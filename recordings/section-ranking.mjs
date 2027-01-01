@@ -1,4 +1,5 @@
-// Section ranking: the sheets of a card index rise for a question, then a second question is typed and ranked.
+// Section ranking: the sheets of a card index rise for a question, a second question is typed and ranked, and one sheet
+// is taken out and read.
 // Everything is the real page. The language model runs in the browser and is loaded before the recording.
 const landed = (page) => page.waitForSelector('#sections li:last-child:not(.waiting)', { timeout: 60_000 });
 
@@ -50,16 +51,19 @@ export default {
       async run({ page, moveTo, wait }) {
         const box = await page.locator('#place').boundingBox();
         await moveTo(box.x + box.width * 0.33, box.y + box.height * 0.62, 900);
-        await wait(500);
-        await moveTo(box.x + box.width * 0.52, box.y + box.height * 0.4, 1100);
-        await wait(900);
+        await wait(400);
+        await moveTo(box.x + box.width * 0.52, box.y + box.height * 0.5, 800);
+        await wait(600);
       },
     },
     {
-      cue: 'A click opens the passage, with document and page',
-      async run({ page, click, wait }) {
-        await click(page.locator('#sections h3 button').nth(2), 900);
-        await wait(2800);
+      cue: 'A click takes the sheet out, and the whole section can be read',
+      async run({ page, wait }) {
+        const box = await page.locator('#place').boundingBox();
+        await page.mouse.click(box.x + box.width * 0.52, box.y + box.height * 0.5);
+        await wait(3600);
+        await page.keyboard.press('Escape');
+        await wait(1500);
       },
     },
   ],

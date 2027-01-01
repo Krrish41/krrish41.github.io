@@ -1,22 +1,23 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 18.3,
+  "seconds": 19.8,
+  "note": "The tasks are examples.",
   "cues": [
     {
       "at": 0,
-      "text": "Drag a task to the top, or move it with the arrow keys"
+      "text": "Tick a task off: its strip is crumpled up and lands on the heap"
     },
     {
-      "at": 3,
-      "text": "Add a task with a due date and high priority"
+      "at": 3.5,
+      "text": "A new task, with its own calendar. High priority is yellow paper"
     },
     {
-      "at": 10,
-      "text": "Press Ctrl K and type what you want to see: only overdue tasks"
+      "at": 10.9,
+      "text": "The heap can be pushed around"
     },
     {
-      "at": 13.4,
-      "text": "All of them again, in the dark theme"
+      "at": 13.2,
+      "text": "And then nothing is left"
     }
   ]
 }

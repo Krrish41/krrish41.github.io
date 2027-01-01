@@ -1,0 +1,26 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 20.8,
+  "cues": [
+    {
+      "at": 0,
+      "text": "The day follows the scroll bar, without a line of JavaScript"
+    },
+    {
+      "at": 3.4,
+      "text": "The cloud is a checkbox: one click, and it rains"
+    },
+    {
+      "at": 5.5,
+      "text": "So are the five cans on the fence"
+    },
+    {
+      "at": 11.4,
+      "text": "Night falls, and behind the window somebody is still up"
+    },
+    {
+      "at": 16.7,
+      "text": "Even the lamp can be switched off, and on again"
+    }
+  ]
+}

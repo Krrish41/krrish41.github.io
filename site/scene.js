@@ -1,7 +1,7 @@
 // The rendered road and the recordings on its screens. manifest.json says where the corners of each screen are in each picture.
 import { ownButton } from './recordings.js';
 
-const videoSize = { width: 1280, height: 800 };
+export const screenSize = { width: 1280, height: 800 };
 const rim = 16;
 
 export const fileOf = (view, n) => `/ride/${view}/${String(n).padStart(4, '0')}.webp`;
@@ -24,21 +24,24 @@ export function around(corners) {
 
 // The picture fills the window. What is cut off is never a screen at which the ride stops.
 export function place(element, set, sign, width, height) {
-  const scale = Math.max(width / set.width, height / set.height);
+  let scale = Math.max(width / set.width, height / set.height);
+  // A window that is a little smaller than the picture shows it pixel by pixel, which is sharper than any other size.
+  const exact = 1 / devicePixelRatio;
+  if (scale < exact && scale > exact * 0.93) scale = exact;
   const start = (size, full, first) => Math.min(0, Math.max((size - full * scale) / 2, rim - first * scale));
-  const box = { scale, x: start(width, set.width, sign.left), y: start(height, set.height, sign.top) };
+  const whole = value => Math.round(value * devicePixelRatio) / devicePixelRatio;
+  const box = { scale, x: whole(start(width, set.width, sign.left)), y: whole(start(height, set.height, sign.top)) };
   const lengths = { '--sign-left': sign.left * scale + box.x, '--sign-right': sign.right * scale + box.x, '--sign-bottom': sign.bottom * scale + box.y, '--px': scale, '--x': box.x, '--y': box.y };
   for (const [name, value] of Object.entries(lengths)) element.style.setProperty(name, `${value}px`);
   return box;
 }
 
-export const lay = (video, points, { scale, x }, y) => {
-  video.style.transform = onto(points.map((value, k) => value * scale + (k % 2 ? y : x)));
+export const lay = (element, points, { scale, x }, y, size = screenSize) => {
+  element.style.transform = onto(points.map((value, k) => value * scale + (k % 2 ? y : x)), size);
 };
 
-// The matrix that puts a flat 1280 x 800 element exactly onto four corners: top left, top right, bottom right, bottom left.
-function onto([x0, y0, x1, y1, x2, y2, x3, y3]) {
-  const { width, height } = videoSize;
+// The matrix that puts a flat element exactly onto four corners: top left, top right, bottom right, bottom left.
+function onto([x0, y0, x1, y1, x2, y2, x3, y3], { width, height }) {
   const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
   const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
   const all = dx1 * dy2 - dx2 * dy1;
@@ -57,7 +60,7 @@ export function stillScenes(night, manifest, articles, view) {
   const set = manifest.sets[view];
   const scenes = articles.map(article => {
     const sign = manifest.signs.indexOf(article.id);
-    const frame = Math.round((manifest.stops[view][sign][0] + manifest.stops[view][sign][1]) / 2);
+    const frame = manifest.stops[view][sign];
     const points = manifest.corners[view][frame][sign];
     const video = article.querySelector('video');
     const home = video.parentElement;

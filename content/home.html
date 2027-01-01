@@ -59,13 +59,16 @@
 </div>
 
 <section id="contact" class="contact">
-  <picture>
-    <source media="(orientation: portrait)" srcset="/ride/morning-tall.webp" width="1080" height="1620">
-    <img src="/ride/morning-wide.webp" width="2400" height="1200" loading="lazy" alt="">
-  </picture>
   <div>
     <h2>Contact</h2>
-    <a class="mail" href="mailto:krrish4173@gmail.com">krrish4173<wbr>@gmail.com</a>
+    <form action="mailto:krrish4173@gmail.com">
+      <label for="message">Your message</label>
+      <input type="hidden" name="subject" value="A message from your website">
+      <textarea id="message" name="body" rows="4" maxlength="200" placeholder="Write me a line."></textarea>
+      <p role="status">It opens in your mail program.</p>
+      <button>Send</button>
+    </form>
+    <p class="address"><a href="mailto:krrish4173@gmail.com">krrish4173@gmail.com</a> <button type="button" hidden>Copy</button></p>
     <p class="links">
       <a href="https://github.com/Krrish41">GitHub</a>
       <a href="https://www.linkedin.com/in/krrish41/">LinkedIn</a>

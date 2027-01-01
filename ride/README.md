@@ -1,14 +1,15 @@
 # The night ride
 
-The start page scrolls along a wet road at night. The pictures of that road are rendered here, before the site is built. The browser only shows them and lays the recordings onto the screens.
+The start page scrolls along a wet road at night. The pictures of that road are rendered here, before the site is built. The browser only shows them and lays the recordings onto the screens. A second, short way leads from high above the map down to the last screen, on which visitors write.
 
 | File | What it does |
 | :--- | :--- |
 | `route.py` | Where the road runs, where the screens stand, and place, direction and lens of the camera in each frame |
 | `materials.py` | Asphalt with puddles, grass, reflectors, screens, haze and sky |
 | `scene.py` | Builds everything in Blender and renders the frames with Cycles |
-| `encode.py` | Makes WebP pictures and `manifest.json` out of the frames |
-| `extras.py` | Masks of the sky for the first frames, so that a title can stand behind the hills, and a still picture of the road in the morning |
+| `encode.py` | Makes the film, the single pictures and `manifest.json` out of the frames |
+| `film.py` | Writes frames as short pieces of AV1 and H.264 in which every picture can be reached quickly |
+| `extras.py` | Masks of the sky for the first frames, so that a title can stand behind the hills |
 | `check_corners.py` | Compares the corners in `manifest.json` with rendered pixels |
 
 Everything in the scene is made by this code. There are no bought models and no photos. The road is invented.
@@ -20,12 +21,13 @@ You need Blender 5.3 as a Python package (`pip install bpy==5.3.1 pillow`, Pytho
 ```text
 python scene.py --shot wide --out frames/wide
 python scene.py --shot tall --out frames/tall
-python encode.py --wide frames/wide --tall frames/tall --out ../site/ride
+python scene.py --shot wide --part letter --out frames/contact-wide
+python scene.py --shot tall --part letter --out frames/contact-tall
 python extras.py --out frames/extras masks
-python extras.py --out frames/extras morning
+python encode.py --out ../site/ride wide=frames/wide tall=frames/tall contact-wide=frames/contact-wide contact-tall=frames/contact-tall
 ```
 
-`encode.py` also lets the last frames run into the background color of the page, and saves the first frame of each set as a poster. It lowers the quality until the wide set has at most 7 MB and the tall one at most 2.5 MB.
+`encode.py` needs [ffmpeg](https://ffmpeg.org/) with SVT-AV1 and x264. It also lets the last frames of the ride run into the background color of the page, and saves the first frame as a poster. Every twelfth picture of the film stands alone, so the page reaches any picture after at most twelve steps, and a piece holds 24 of them. Where the camera stands, a single picture with more detail takes over, from `frames/still-wide` and so on if these folders exist.
 
 Frames that exist are skipped, so an interrupted run goes on where it stopped. For a quick look, use fewer pixels and samples: `--frames 40-60:5 --width 960 --samples 64`.
 

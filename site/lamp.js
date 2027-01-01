@@ -1,22 +1,25 @@
 // The lamp of the bicycle. It follows the mouse or the finger, a little late, because it has weight.
-const slowness = 0.09; // the part of the way to the pointer that it makes in one frame
+const haste = 9; // in a second. Counted in time, because one screen shows 60 pictures a second and another one 360
 
 export function startLamp(stage, changed, signal) {
   const lamp = { x: -0.15, y: 0.3 };
   const goal = { x: 0.5, y: 0.34 };
   let power = 1;
   let running = false;
+  let before = 0;
 
-  function move() {
+  function move(now) {
     if (signal.aborted) return;
     const dx = goal.x - lamp.x;
     const dy = goal.y - lamp.y;
     running = Math.abs(dx) + Math.abs(dy) > 0.001;
     if (running) {
-      lamp.x += dx * slowness;
-      lamp.y += dy * slowness;
+      const share = 1 - Math.exp(-haste * Math.min(0.1, before ? (now - before) / 1000 : 1 / 60));
+      lamp.x += dx * share;
+      lamp.y += dy * share;
       requestAnimationFrame(move);
     }
+    before = running ? now : 0;
     changed();
   }
   function lookAt(x, y) {
@@ -28,7 +31,7 @@ export function startLamp(stage, changed, signal) {
   }
   addEventListener('pointermove', event => event.pointerType !== 'touch' && lookAt(event.clientX, event.clientY), { passive: true, signal });
   addEventListener('touchmove', ({ touches: [finger] }) => lookAt(finger.clientX, finger.clientY), { passive: true, signal });
-  setTimeout(move, 300);
+  setTimeout(() => { if (!running) requestAnimationFrame(move); }, 300);
 
   return {
     at(strength) {

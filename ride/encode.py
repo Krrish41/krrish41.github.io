@@ -1,83 +1,108 @@
-"""Turns rendered frames into the pictures and the manifest.json of the site.
+"""Turns rendered frames into the film, the single pictures and the manifest.json of the site.
 
-python encode.py --wide <folder> --tall <folder> --out ../site/ride [--quality 39]
+python encode.py --out ../site/ride wide=<folder> [tall=<folder> contact-wide=<folder> contact-tall=<folder>]
 
-Each folder is the --out of scene.py. A part of the ride works, too: the frames are numbered again from 0.
+Each folder is the --out of scene.py. Only the named ways are written, the others stay as they are.
+The film is for the ride, see film.py. Every fifth picture is there as a file as well, for browsers that can't decode the film.
+Where the camera stands, a single picture with more detail takes over. It comes from a folder beside <folder> named still-<name>, if there is one.
 """
 import argparse
 import json
+import os
 import pathlib
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
 
+from film import write_film
 from route import SHOTS, SIGNS, Route, smooth
 
-LIMIT_MB = {"wide": 7.0, "tall": 2.5}
-PAGE = (0xDF, 0xE8, 0xF6)
+PAGE = np.array((0xDF, 0xE8, 0xF6)) * 257.0
+QUALITY = {"av1": 30, "h264": 23}
 
 
-def encode(job):
-    source, target, quality, fade = job
-    with Image.open(source) as picture:
-        pixels = np.asarray(picture.convert("RGB"), float)
-    pixels += (np.array(PAGE) - pixels) * fade
-    picture = Image.fromarray(pixels.round().astype(np.uint8))
-    # The last picture is the plain page color. Without loss, because one step beside it would show as an edge.
-    picture.save(target, "WEBP", quality=quality, method=6, lossless=fade == 1)
-    return target.stat().st_size
+def size_of(folder):
+    with Image.open(folder / "0000.png") as first:
+        return first.size
 
 
-def fade(frame, count, length):
-    """Share of the page color in a picture: the last ones run into the background of the page."""
-    return float(smooth((frame - (count - 1 - length)) / length))
+def rows(folder, size, count):
+    """The frames one after the other, with 16 bits for each color."""
+    width, height = size
+    ffmpeg = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-v", "error", "-i", str(folder / "%04d.png"), "-f", "rawvideo", "-pix_fmt", "rgb48le", "-"], stdout=subprocess.PIPE)
+    for frame in range(count):
+        data = ffmpeg.stdout.read(width * height * 6)
+        if len(data) < width * height * 6:
+            sys.exit(f"{folder}: picture {frame} is missing")
+        yield np.frombuffer(data, "<u2").reshape(height, width, 3)
+    ffmpeg.stdout.close()
+    ffmpeg.wait()
+
+
+def pack(name, frames, size, corners, stops, page_share, out, stills=None):
+    """page_share: for each frame the share of the page color. stills: the folder with the larger pictures."""
+    singles = sorted({*range(0, len(corners), 5), *stops, len(corners) - 1})
+    rests = [0, *stops] if stops else [len(corners) - 1]
+    target = out / name
+    target.mkdir(parents=True, exist_ok=True)
+    for old in target.glob("*.webp"):
+        old.unlink()
+    pool, jobs = ThreadPoolExecutor(6), []
+
+    def mixed():
+        for frame, row in enumerate(frames):
+            if page_share[frame]:
+                row = (row + (PAGE - row) * page_share[frame]).round().astype(np.uint16)
+            if frame in singles:
+                picture = Image.fromarray((row / 257).round().astype(np.uint8))
+                jobs.append(pool.submit(picture.save, target / f"{frame:04d}.webp", "WEBP", quality=62, method=6))
+                if frame in rests:
+                    larger = Image.open(stills / f"{frame:04d}.png").convert("RGB") if stills else picture
+                    jobs.append(pool.submit(larger.save, target / f"still-{frame:04d}.webp", "WEBP", quality=80, method=6))
+                if frame == 0 and stops:
+                    jobs.append(pool.submit(picture.save, out / f"poster-{name}.webp", "WEBP", quality=84, method=6))
+            yield row
+
+    count, sizes = write_film(mixed(), size, target, QUALITY)
+    for job in jobs:
+        job.result()
+    singles_size = sum(file.stat().st_size for file in target.glob("*.webp"))
+    print(f"{name}: {count} pictures, " + ", ".join(f"{kind} {bytes_ / 1e6:.1f} MB" for kind, bytes_ in sizes.items()) + f", {len(singles)} files {singles_size / 1e6:.1f} MB")
+
+    file = out / "manifest.json"
+    manifest = json.loads(file.read_text("utf-8")) if file.exists() else {"signs": SIGNS, "sets": {}, "stops": {}, "corners": {}}
+    manifest["sets"][name] = {"width": size[0], "height": size[1], "count": count, "pictures": singles, "stills": rests, "skies": len(list((out / "sky" / name).glob("*.webp")))}
+    if stops:
+        manifest["stops"][name] = stops
+    manifest["corners"][name] = corners
+    file.write_text(json.dumps(manifest, separators=(",", ":")), "utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Encodes the frames of the ride and writes manifest.json.")
-    parser.add_argument("--wide", type=pathlib.Path)
-    parser.add_argument("--tall", type=pathlib.Path)
+    parser.add_argument("ways", nargs="+", help="name=folder")
     parser.add_argument("--out", type=pathlib.Path, required=True)
-    parser.add_argument("--quality", type=int, default=39, help="WebP quality to start with, lowered until a set is under its limit")
     args = parser.parse_args()
-
-    manifest = {"sets": {}, "signs": SIGNS, "stops": {}, "corners": {}}
-    for name in ("wide", "tall"):
-        folder = getattr(args, name)
-        if not folder:
-            continue
-        frames = sorted(int(p.stem) for p in folder.glob("*.png") if p.stem.isdigit())
-        if not frames:
-            sys.exit(f"no frames in {folder}")
-        corners = json.loads((folder / "corners.json").read_text())
-        with Image.open(folder / f"{frames[0]:04d}.png") as first:
-            width, height = first.size
-
-        target = args.out / name
-        target.mkdir(parents=True, exist_ok=True)
-        for old in target.glob("*.webp"):
-            old.unlink()
-        places, stops = Route().frames(SHOTS[name])
-        length = SHOTS[name].last * 0.45
-        encode((folder / f"{frames[0]:04d}.png", args.out / f"poster-{name}.webp", 80, 0.0))
-        for quality in range(args.quality, 20, -3):
-            jobs = [(folder / f"{frame:04d}.png", target / f"{i:04d}.webp", quality, fade(frame, len(places), length)) for i, frame in enumerate(frames)]
-            with ThreadPoolExecutor(6) as pool:
-                sizes = list(pool.map(encode, jobs))
-            if sum(sizes) / 1e6 <= LIMIT_MB[name]:
-                break
-        else:
-            sys.exit(f"{name} is over {LIMIT_MB[name]} MB even at quality {quality}")
-
-        numbers = np.array(frames)
-        inside = [np.flatnonzero((numbers >= a) & (numbers <= b)) for a, b in stops]
-        manifest["sets"][name] = {"width": width, "height": height, "count": len(frames)}
-        manifest["stops"][name] = [[int(i[0]), int(i[-1])] for i in inside if len(i)]
-        manifest["corners"][name] = [corners[str(frame)] for frame in frames]
-        print(f"{name}: {len(frames)} frames, {sum(sizes) / 1e6:.2f} MB at quality {quality}, largest {max(sizes) / 1000:.0f} kB")
-    (args.out / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")), "utf-8")
+    for way in args.ways:
+        name, _, folder = way.partition("=")
+        folder = pathlib.Path(folder)
+        found = json.loads((folder / "corners.json").read_text())
+        corners = [found[str(frame)] for frame in range(len(found))]
+        count, stops = len(corners), []
+        share = [0] * count
+        if name in SHOTS:
+            places, around = Route().frames(SHOTS[name])
+            if len(places) != count:
+                sys.exit(f"{name}: {count} pictures, but the route has {len(places)}")
+            stops = [first for first, _ in around]
+            length = SHOTS[name].last * 0.45  # the ride ends in the color of the page
+            share = [float(smooth((frame - (count - 1 - length)) / length)) for frame in range(count)]
+        size = size_of(folder)
+        stills = folder.with_name(f"still-{name}")
+        pack(name, rows(folder, size, count), size, corners, stops, share, args.out, stills if stills.exists() else None)
 
 
 if __name__ == "__main__":

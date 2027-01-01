@@ -32,6 +32,8 @@ function drawRoad(map) {
 
   // The road goes through the gaps that the page leaves between a picture and its text.
   function measure() {
+    const kept = about.style.cssText;
+    about.style.cssText = 'position: static'; // the way to the contact holds it and makes it larger
     const home = map.getBoundingClientRect();
     const narrow = innerWidth < 992;
     const side = narrow ? 14 : -28;
@@ -63,6 +65,7 @@ function drawRoad(map) {
       return `C${last.x} ${middle} ${x} ${middle} ${x} ${top}V${bottom}`;
     }).join('');
     for (const part of svg.querySelectorAll('path')) part.setAttribute('d', path);
+    about.style.cssText = kept;
     follow();
   }
 

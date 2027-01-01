@@ -1,6 +1,6 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 20.1,
+  "seconds": 21.1,
   "cues": [
     {
       "at": 0,
@@ -15,12 +15,12 @@
       "text": "A language model in the browser compares the meaning. Nothing is uploaded"
     },
     {
-      "at": 12.6,
+      "at": 13.1,
       "text": "Pointing at a sheet tells its section, its place and its similarity"
     },
     {
-      "at": 16.1,
-      "text": "A click opens the passage, with document and page"
+      "at": 15.9,
+      "text": "A click takes the sheet out, and the whole section can be read"
     }
   ]
 }

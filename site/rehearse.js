@@ -1,0 +1,37 @@
+// The first time that a browser draws something in a new way, such as a mask or a dashed line, it stops for a moment
+// to prepare the graphics card. In the middle of a ride everybody sees that. So it happens before, while the page stands still:
+// a copy of the map and of the last scene is drawn at the opening, a part after the other, too faint to be seen.
+const dot = 'data:image/gif;base64,R0lGODlhAQABAPAAAP///wAAACwAAAAAAQABAAACAkQBADs=';
+const pause = time => new Promise(done => setTimeout(done, time));
+
+export async function rehearse(sections, signal) {
+  await pause(700);
+  if (signal.aborted) return;
+  const box = document.createElement('div');
+  box.className = 'rehearsal';
+  box.inert = true;
+  document.body.append(box);
+  for (const section of sections) {
+    // In a template the browser loads nothing. A direct copy would fetch every picture of the map.
+    const draft = document.createElement('template');
+    draft.innerHTML = section.outerHTML;
+    const copy = draft.content.firstElementChild;
+    copy.removeAttribute('style');
+    copy.toggleAttribute('data-near', true);
+    copy.querySelectorAll('video, .play').forEach(part => part.remove());
+    copy.querySelectorAll('img').forEach(picture => { picture.src = dot; picture.loading = 'eager'; });
+    copy.querySelectorAll('.rider').forEach(rider => { rider.hidden = false; rider.style.transform = 'translate(200px, 200px) rotate(0.3rad)'; });
+    copy.querySelectorAll('[id]').forEach(part => part.removeAttribute('id'));
+    box.replaceChildren(copy);
+    // Letters are drawn in one way on a ground of their own and in another one above a moving picture.
+    for (const ground of ['', 'none']) {
+      box.style.background = ground;
+      for (const part of [copy, ...copy.querySelectorAll('.stop, .small, .elsewhere, .about')]) {
+        copy.style.translate = `0 ${part === copy ? 0 : -part.offsetTop}px`;
+        await pause(50);
+        if (signal.aborted) return box.remove();
+      }
+    }
+  }
+  box.remove();
+}

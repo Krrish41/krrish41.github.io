@@ -1,65 +1,70 @@
-// Only two people can sign in to the live app. Without a database the same app shows sample data:
-// build it from https://github.com/Krrish41/two-do and serve the folder dist at the address below.
-const add = async (page, task, priority) => {
-  await page.getByPlaceholder('Add a task for today...').fill(task);
-  await page.getByRole('button', { name: priority, exact: true }).click();
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-};
-const tick = (page, task) => page.getByText(task).first()
-  .locator('xpath=ancestor::div[.//button[@aria-label="Mark as complete"]][1]').getByLabel('Mark as complete');
+// Only two people can sign in to the live app, so this is the same app on this computer: the repo
+// https://github.com/Krrish41/two-do with its local test database and made-up entries. The address below shows it
+// twice on one page, in the frames #a and #b, each signed in as one of the two people.
+const a = page => page.frameLocator('#a');
+const b = page => page.frameLocator('#b');
+const tick = (person, task) => person.locator('[data-task-item]', { hasText: task }).getByLabel('Mark as complete');
+// What the second person does while the pointer is with the first one
+const press = target => target.evaluate(element => element.click());
+const openNote = person => person.getByRole('button', { name: 'Mountain weekend', exact: true });
 
 export default {
-  url: 'http://127.0.0.1:5376/#/today',
+  url: 'http://127.0.0.1:4790/both.html',
   viewport: { width: 1040, height: 650 },
-  note: 'Only its two users can sign in, so the recording shows sample data on my computer.',
-  poster: 5,
+  note: 'Only its two users can sign in, so the recording shows the app on my computer, with sample data and a local database.',
+  poster: 18.8,
   async prepare({ page }) {
-    await add(page, 'Buy the tickets for the night train', 'Med');
-    await page.waitForTimeout(800);
+    for (const person of [a(page), b(page)]) await person.getByText('Buy the train tickets').waitFor();
+    await page.waitForTimeout(2500); // the live connection is made in the background
   },
   steps: [
     {
-      cue: 'A task for today is there for both',
+      cue: 'One adds a task, and both have it',
       async run({ page, type, click, wait }) {
-        await type(page.getByPlaceholder('Add a task for today...'), 'Pack the telescope', 35);
-        await click(page.getByRole('button', { name: 'Urgent', exact: true }), 250);
-        await click(page.getByRole('button', { name: 'Add', exact: true }), 500);
+        await type(a(page).getByPlaceholder('Add a task for today...'), 'Pack the telescope', 40);
+        await click(a(page).getByRole('button', { name: 'Add', exact: true }), 450);
+        await b(page).getByText('Pack the telescope').waitFor();
         await wait(700);
+      },
+    },
+    {
+      cue: 'The other ticks it off, and both see it done',
+      async run({ page, click, wait }) {
+        await click(tick(b(page), 'Pack the telescope'), 800);
+        await a(page).getByText('2 of 6 done').waitFor();
+        await wait(900);
       },
     },
     {
       cue: 'Both can write in the same note',
       async run({ page, click, wait }) {
-        await click(page.getByRole('link', { name: /^Notes/ }).first());
-        await wait(200);
-        await click(page.getByRole('button', { name: /^Weekend Getaway/ }).first());
-        await wait(200);
-        await click(page.locator('[contenteditable=true] p').last(), 500);
+        await click(a(page).getByRole('link', { name: 'Notes' }).last(), 700);
+        await press(b(page).getByRole('link', { name: 'Notes' }).last());
+        await openNote(a(page)).waitFor();
+        await wait(350);
+        await click(openNote(a(page)), 600);
+        await press(openNote(b(page)));
+        await wait(300);
+        await click(a(page).locator('.tiptap p').last(), 500);
         await page.keyboard.press('End');
-        await page.keyboard.press('Enter');
-        await page.keyboard.type('Train on Friday at 21:40.', { delay: 35 });
-        await wait(500);
-        await page.keyboard.press('Escape');
-        await wait(500);
+        await page.keyboard.type(', all charged', { delay: 40 });
+        await b(page).locator('.tiptap').getByText('Camera and batteries, all charged').waitFor();
+        await wait(800);
       },
     },
     {
-      cue: 'What is done moves the bar at the top',
+      cue: 'In the light or in the dark, as each one likes',
       async run({ page, click, wait }) {
-        await click(page.getByRole('link', { name: /^Today/ }).first());
-        await wait(400);
-        // From the bottom up: a done task leaves the list, and the ones below it move.
-        for (const task of ['Review product roadmap', 'Buy the tickets', 'Pack the telescope']) {
-          await click(tick(page, task), 350);
-        }
-        await wait(1000);
-      },
-    },
-    {
-      cue: 'And it has a dark side',
-      async run({ page, click, wait }) {
-        await click(page.getByLabel('Toggle theme').first());
-        await wait(2300);
+        await click(a(page).getByRole('button', { name: 'Done', exact: true }), 650);
+        await press(b(page).getByRole('button', { name: 'Done', exact: true }));
+        await wait(300);
+        await click(a(page).getByRole('link', { name: 'Menu' }).last(), 600);
+        await press(b(page).getByRole('link', { name: 'Today' }).last());
+        await wait(300);
+        await click(a(page).getByLabel('Toggle theme').last(), 600);
+        await wait(450);
+        await click(a(page).getByRole('link', { name: 'Today' }).last(), 600);
+        await wait(2200);
       },
     },
   ],

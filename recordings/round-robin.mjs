@@ -3,7 +3,7 @@ const isAt = (page, time) => page.waitForFunction(least => Number(document.query
 
 export default {
   // Three processes, ten units of work, the CPU changes after two
-  url: 'https://krrish41.github.io/Round-Robin-CPU-Scheduling-Simulator/?q=2&p=0:5,1:3,3:2',
+  url: (process.env.SITE ?? 'https://krrish41.github.io/Round-Robin-CPU-Scheduling-Simulator/') + '?q=2&p=0:5,1:3,3:2',
   viewport: { width: 1280, height: 800 },
   poster: 5,
 

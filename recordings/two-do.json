@@ -1,23 +1,23 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 17.1,
-  "note": "Only its two users can sign in, so the recording shows sample data on my computer.",
+  "seconds": 20.6,
+  "note": "Only its two users can sign in, so the recording shows the app on my computer, with sample data and a local database.",
   "cues": [
     {
       "at": 0,
-      "text": "A task for today is there for both"
+      "text": "One adds a task, and both have it"
     },
     {
-      "at": 3.9,
+      "at": 4.2,
+      "text": "The other ticks it off, and both see it done"
+    },
+    {
+      "at": 7.1,
       "text": "Both can write in the same note"
     },
     {
-      "at": 9.3,
-      "text": "What is done moves the bar at the top"
-    },
-    {
-      "at": 13.9,
-      "text": "And it has a dark side"
+      "at": 13.4,
+      "text": "In the light or in the dark, as each one likes"
     }
   ]
 }

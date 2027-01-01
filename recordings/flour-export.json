@@ -1,29 +1,29 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 21.5,
+  "seconds": 19.8,
   "cues": [
     {
       "at": 0,
       "text": "Flour on a table. Wipe it away, and the wheat field shows"
     },
     {
-      "at": 2.8,
+      "at": 1.5,
       "text": "Scrolling blows the flour away and goes on to the mill"
     },
     {
-      "at": 6.9,
+      "at": 5.7,
       "text": "Six flours, drawn by the graphics chip and lit from the pointer"
     },
     {
-      "at": 9.6,
+      "at": 8,
       "text": "Type an order, and dust forms the number of sacks"
     },
     {
-      "at": 13.1,
+      "at": 11.2,
       "text": "By ship to one of six ports"
     },
     {
-      "at": 18,
+      "at": 16.2,
       "text": "And then somebody bakes"
     }
   ]

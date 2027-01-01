@@ -16,6 +16,7 @@
   --night: #10162a;
   --night-quiet: #b9c6e2;
   --light: #e6edfb;
+  --lamp-light: #ffd98a;
   /* All text sizes of the site: 15, 17, 22 px, two that grow with the window, and the name on the first page. */
   --size-small: 0.9375rem;
   --size-text: 1.0625rem;
@@ -137,13 +138,14 @@ body:has(.report) header { justify-content: flex-end; }
 .ride-stage { position: sticky; top: 0; flex: none; height: 100vh; overflow: hidden; background: var(--night); }
 .ride-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
 .ride-stage[data-drawn] canvas { visibility: visible; }
-.ride-stage video { visibility: hidden; opacity: 0; transition: opacity 0.35s; }
+.ride-stage video { visibility: hidden; opacity: 0; transition: opacity 0.35s; will-change: transform, opacity; } /* drawn once and not again for each size */
 .ride-stage video[data-lit] { visibility: visible; opacity: 1; }
 .ride .intro { position: absolute; inset: 0 0 auto; }
 .ride .intro[data-drawn] h1 { color: transparent; }
-.ride .projects { position: absolute; inset: 0 0 auto; height: 0; pointer-events: none; } /* without height it doesn't count as something that moved */
+.ride .projects { position: absolute; inset: 0 0 auto; height: 0; scroll-margin-top: -82vh; pointer-events: none; } /* without height it doesn't count as something that moved */
 .ride .project { position: absolute; inset-inline: 0; scroll-margin-top: -37vh; }
 .ride .project:not([data-far]) :is(a, .cues) { pointer-events: auto; }
+.ride :is(.panel, .opening) { will-change: opacity; } /* a layer of its own, otherwise the text is drawn again in every step of the fade */
 
 .ride-bar { position: sticky; bottom: 0; z-index: 9; order: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem max(1.25rem, var(--sign-left)); transition: opacity 0.2s, visibility 0.2s; }
 .ride-bar[data-gone] { opacity: 0; visibility: hidden; }
@@ -186,6 +188,11 @@ body:has(.report) header { justify-content: flex-end; }
 /* The morning: the road goes on as a road on a map, see map.js. */
 
 .map { position: relative; z-index: 0; width: min(100% - 2 * var(--side), 92rem); margin-inline: auto; padding-top: 7rem; }
+.rehearsal { position: fixed; inset: 0; z-index: -1; overflow: clip; background: var(--color-page); opacity: 0.002; will-change: opacity; pointer-events: none; }
+/* A picture of one point stands for the hills. */
+.rehearsal .map::before { background-image: url(data:image/gif;base64,R0lGODlhAQABAPAAAP///wAAACwAAAAAAQABAAACAkQBADs=); }
+.rehearsal .screen { transform: perspective(1400px) rotateY(20deg); will-change: transform; }
+.rehearsal .contact :is(form, .address, .links a) { opacity: 1; }
 .map > section + section { padding-top: clamp(7rem, 14vw, 13rem); }
 .road { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
 .road .edge { stroke-width: 30px; stop-color: #c3d1ea; }
@@ -195,7 +202,7 @@ body:has(.report) header { justify-content: flex-end; }
 .map[data-near]::before { content: ''; position: absolute; z-index: -2; inset: 0 calc(50% - 50vw); background: url(/images/relief.webp) 50% 0 / 1500px auto; -webkit-mask: linear-gradient(transparent 4rem, #000 24rem calc(100% - 24rem), transparent); mask: linear-gradient(transparent 4rem, #000 24rem calc(100% - 24rem), transparent); }
 .ride + .map { margin-top: -24vh; } /* it begins in the last mist of the ride */
 .rider { position: absolute; z-index: -1; top: 0; left: 0; width: 0; height: 0; }
-.rider::before { content: ''; position: absolute; left: -3.5rem; top: 0; width: 7rem; height: 8rem; background: radial-gradient(5rem 8rem at 50% 0, rgb(255 205 96 / 0.9), rgb(255 226 160 / 0)); opacity: var(--lamp, 1); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+.rider::before { content: ''; position: absolute; left: -3.5rem; top: 0; width: 7rem; height: 8rem; background: linear-gradient(rgb(255 205 96 / 0.9), rgb(255 226 160 / 0)); opacity: var(--lamp, 1); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
 .rider::after { content: ''; position: absolute; inset: -0.5625rem; width: 1.125rem; height: 1.125rem; border: 4px solid #fff; border-radius: 50%; background: var(--color-text); box-shadow: 0 0 0 1.5px var(--color-text); }
 
 /* A recording in the frame of a road sign. */
@@ -267,15 +274,45 @@ body:has(.report) header { justify-content: flex-end; }
 .about img { width: 100%; border-radius: 6px; }
 .about p { max-width: 34em; margin-top: 1rem; }
 
-.contact { position: relative; margin-top: 8rem; }
-.contact::before { content: ''; position: absolute; inset: -8rem 0 auto; height: 8rem; background: linear-gradient(rgb(223 232 246 / 0), var(--color-page) 90%); }
-.contact picture img { width: 100%; height: auto; min-height: 44rem; object-fit: cover; object-position: 50% 100%; }
-.contact picture { display: block; background: var(--color-page); }
-.contact picture::after { content: ''; position: absolute; inset: 0 0 auto; height: 40%; background: linear-gradient(var(--color-page), rgb(223 232 246 / 0)); }
-.contact > div { position: absolute; inset: 0 var(--side) auto; display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
-.contact h2 { font-size: var(--size-title); letter-spacing: -0.025em; }
-.contact .mail { display: block; color: var(--color-action); font-size: var(--size-big); font-weight: 800; line-height: 1; letter-spacing: -0.045em; text-decoration: none; }
-.contact .links { margin-top: 0; }
+/* The visitor writes on a screen like the four at the road. Without the scene it stands on the page. */
+
+.contact > div { width: min(100% - 2 * var(--side), 44rem); margin: 11rem auto 7rem; }
+.contact form { --k: 1; display: grid; grid-template: auto auto auto / 1fr auto; align-items: center; gap: calc(12px * var(--k)) calc(16px * var(--k)); margin-top: 1.5rem; padding: 1.5rem; border-radius: 6px; background: var(--night); color: var(--lamp-light); }
+.contact form > :is(label, textarea) { grid-column: 1 / -1; }
+.contact textarea { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; caret-color: #fff; font: 800 var(--size-title)/1.12 Overpass, 'Segoe UI', Arial, sans-serif; letter-spacing: -0.02em; resize: none; }
+.contact textarea::placeholder { color: inherit; opacity: 0.72; }
+.contact textarea:focus-visible { outline: 0; border-radius: 0; box-shadow: 0 calc(3px * var(--k)) var(--lamp-light); }
+.contact form button:focus-visible { outline: calc(3px * var(--k)) solid #fff; outline-offset: calc(2px * var(--k)); }
+.contact [role=status] { color: #fff; font-size: calc(var(--size-small) * var(--k)); line-height: 1.3; }
+.contact form button { min-height: calc(44px * var(--k)); padding: 0 calc(24px * var(--k)); border-radius: calc(var(--radius) * var(--k)); background: var(--lamp-light); color: var(--night); font-size: calc(var(--size-text) * var(--k)); font-weight: 800; }
+.contact .address { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; }
+.address :is(a, button) { display: flex; align-items: center; justify-content: center; min-height: var(--target); padding: 0 0.875rem; border-radius: var(--radius); background: var(--night); color: var(--light); text-decoration: none; }
+.address button { min-width: 5.25rem; }
+.address button[hidden] { display: none; }
+
+/* The same on the screen in the picture, see contact.js. --k makes up for the size that the screen has there. */
+
+.contact[data-scene] { position: relative; z-index: 1; overflow: clip; }
+.contact[data-scene] > div { position: sticky; top: 0; width: auto; height: 100vh; margin: 0; overflow: hidden; transition: translate 0.25s; }
+.contact[data-scene=still] { margin-top: 8rem; overflow: visible; scroll-margin-top: -1.5rem; }
+.contact[data-scene=still]::before { content: ''; position: absolute; inset: -8rem 0 auto; height: 8rem; background: linear-gradient(rgb(223 232 246 / 0), var(--color-page) 90%); } /* the road of the map ends in the haze */
+.contact[data-scene] :is(h2, label) { --k: 1; position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.contact[data-scene] :is(canvas, img) { position: absolute; top: 0; left: 0; max-width: none; }
+.contact[data-scene] canvas { width: 100%; height: 100%; opacity: 0; }
+.contact[data-scene] form { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; margin: 0; padding: calc(18px * var(--k)) calc(20px * var(--k)) calc(14px * var(--k)); border-radius: 0; transform-origin: 0 0; }
+.contact[data-scene] textarea { align-self: stretch; height: 100%; }
+.contact[data-scene] form { grid-template-rows: 1fr auto; }
+.contact[data-scene] form button { min-height: calc(47px * var(--k)); } /* the screen stands at a slant and takes some of it */
+.contact[data-scene] .address { position: absolute; bottom: 0.75rem; left: max(1.25rem, var(--sign-left)); margin: 0; }
+.contact[data-scene=still] img { --haze: linear-gradient(transparent var(--cut), #000 calc(var(--cut) + 3rem)); -webkit-mask: var(--haze); mask: var(--haze); }
+.contact[data-scene] .links { display: contents; }
+.contact[data-scene] .links a { position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center; padding-top: 12px; color: #fff; font-size: 92px; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; transform-origin: 0 0; }
+.contact[data-scene] .links a:focus-visible { outline: 14px solid #fff; outline-offset: -20px; }
+.contact[data-scene=ride] { pointer-events: none; }
+.contact[data-scene=ride] [data-here] { pointer-events: auto; }
+.contact[data-scene=ride] :is(form, .links a, .address) { opacity: 0; transition: opacity 0.35s; will-change: transform, opacity; }
+.contact[data-scene=ride] [data-lit] :is(form, .links a, .address) { opacity: 1; }
+.map:has(+ .contact[data-scene=ride]) .about { position: sticky; will-change: transform, opacity; }
 
 /* The page of a project */
 
@@ -288,11 +325,12 @@ body:has(.report) header { justify-content: flex-end; }
 .missing { display: grid; gap: 1rem; padding: 5rem var(--side) 8rem; }
 .missing h1 { font-size: var(--size-big); }
 
-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; padding: 0.75rem var(--side); color: var(--color-quiet); font-size: var(--size-small); }
-footer a { display: flex; align-items: center; min-width: var(--target); min-height: var(--target); }
 
 @media (hover: hover) {
   a:hover { color: var(--color-action-dark); text-decoration-thickness: 2px; }
+  .contact form button:hover { background: #fff; }
+  .address :is(a, button):hover { background: rgb(52 66 110); color: #fff; }
+  .contact[data-scene] .links a:hover { color: #fff; text-decoration: underline 8px; text-underline-offset: 0.16em; }
   header a:hover { color: inherit; text-decoration: underline; }
   .links .main:hover, .map .links .main:hover { background: var(--color-action-dark); color: #fff; }
   .cues a:hover { background: rgb(255 255 255 / 0.16); color: inherit; }

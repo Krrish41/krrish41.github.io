@@ -1,6 +1,8 @@
 // Plays the recording that is in view and marks the line of its cue sheet or its caption.
 // Without this file the videos still have their own controls, and each line of a cue sheet opens the video at its moment.
 
+import { travel } from './travel.js';
+
 const blocks = [...document.querySelectorAll(':is(.recording, .screen):has(source)')].map(block => ({
   block,
   video: block.querySelector('video'),
@@ -20,6 +22,7 @@ function pauseByItself(video) {
   video.pause();
 }
 function playMostVisible() {
+  if (travel.on) return; // nobody sees a recording that passes in a quarter of a second
   const weight = ([video, { visible }]) => visible + (video === pointedAt ? 1 : 0);
   // One that already plays may stand half outside, for example because the visitor started it there.
   const enough = video => (video === chosen && !video.paused ? 0.25 : 0.6);
@@ -35,6 +38,8 @@ function playMostVisible() {
 connection?.addEventListener?.('change', () => {
   if (chosen?.paused && !plays.get(chosen).stopped && !staysStill()) chosen.play().catch(() => {});
 });
+
+document.addEventListener('arrive', playMostVisible);
 
 const observer = new IntersectionObserver(entries => {
   for (const { target, intersectionRatio } of entries) plays.get(target).visible = intersectionRatio;

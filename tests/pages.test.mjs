@@ -61,7 +61,8 @@ test('recordings are 12 to 25 seconds long and small', async () => {
     assert.ok(seconds >= 12 && seconds <= 25, `${id}: ${seconds} seconds`);
     assert.equal(cues[0].at, 0, id);
     const [mp4, webm] = await Promise.all(['mp4', 'webm'].map(async type => (await stat(path.join(dist, 'videos', `${id}.${type}`)).catch(() => null))?.size));
-    assert.ok(mp4 < 2.5 * 1024 * 1024, `${id}.mp4: ${Math.round(mp4 / 1024)} kB`);
+    // Nearly every browser takes the WebM, if there is one.
+    assert.ok((webm ?? mp4) < 2.5 * 1024 * 1024 && mp4 < 4 * 1024 * 1024, `${id}.mp4: ${Math.round(mp4 / 1024)} kB`);
     assert.ok(!webm || webm <= mp4, `${id}.webm is larger than the MP4, but browsers take it first`);
     assert.ok((await stat(path.join(dist, 'videos', `${id}.webp`))).size < 150 * 1024, `${id}.webp`);
   }
