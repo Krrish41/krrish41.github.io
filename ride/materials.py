@@ -159,6 +159,21 @@ def leaves(name, dark, light):
     return material
 
 
+def grass(name):
+    """Dark at the foot, lighter towards the tip, some blades dry. Light shines through."""
+    material, n = new(name)
+    place = n.noise(n.add("ShaderNodeObjectInfo", out="Location"), 0.35, 3.0)
+    own, up = n.attribute("own"), n.attribute("up")
+    color = n.mix(n.math("MULTIPLY_ADD", own, 0.55, n.ramp(place, 0.3, 0.7, 0.0, 0.45)), (0.040, 0.064, 0.016), (0.125, 0.128, 0.042))
+    dry = n.math("ADD", own, n.ramp(n.noise(n.position(), 0.55, 4.0, 0.6), 0.42, 0.66, -0.22, 0.34))  # whole patches are dry, and single blades everywhere
+    color = n.mix(n.ramp(dry, 0.66, 0.98), color, (0.225, 0.172, 0.082))
+    color = n.mix(n.ramp(up, 0.0, 0.75), (0.007, 0.009, 0.004), color)
+    body = n.add("ShaderNodeBsdfPrincipled", Base_Color=color, Roughness=0.62, Specular_IOR_Level=0.2)
+    through = n.add("ShaderNodeBsdfTranslucent", Color=color)
+    n.surface(n.add("ShaderNodeMixShader", i0=0.38, i1=body, i2=through))
+    return material
+
+
 def screen(name, colors):
     """Black for the camera, because the page lays the recording over it. For everything else it shines in the colors of the recording."""
     height, width, _ = colors.shape

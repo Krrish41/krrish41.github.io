@@ -1,6 +1,6 @@
 """Builds the night ride and renders its frames with Cycles. See README.md.
 
-python scene.py --out <folder> [--shot wide|tall] [--frames 10-49:2] [--width 960] [--samples 128] [--stop-file <file>]
+python scene.py --out <folder> [--shot wide|tall] [--part ride|letter] [--frames 10-49:2] [--width 960] [--samples 128] [--stop-file <file>]
 """
 import argparse
 import json
@@ -20,6 +20,10 @@ from route import EYE, LANE, ROAD_HALF, SCREEN, SCREEN_BOTTOM, SHOTS, SIGNS, Rou
 STILLS = pathlib.Path(__file__).parent.parent / "site" / "videos"
 FRAME = 0.12  # width of the frame around a screen
 SCREEN_LIGHT = 0.22
+PAGE_LIGHT = (0.950, 1.444, 2.687)  # measured: becomes #dfe8f6, the color of the page, with the view settings of set_up()
+DAYLIGHT = (0.95, 1.00, 1.18)  # the sky as a lamp on a clear morning
+SUN = (1.0, 0.78, 0.54), 6.0, 11, 62  # color, strength, height and side in degrees: low on the right, seen from the screen for letters
+PAPER_LIGHT = (1.25, 1.0, 0.72)  # the screen for letters, like paper under a lamp
 WIDE_BEAM, FAR_BEAM = 27000, 44000
 rng = np.random.default_rng(192)
 route = Route()
@@ -42,6 +46,11 @@ def mesh(name, points, faces, smooth_faces=False):
     if smooth_faces:
         data.shade_smooth()
     return data
+
+
+def mark(data, name, values):
+    """One number for each point of a mesh, which the materials can read."""
+    data.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", np.asarray(values, np.float32).ravel())
 
 
 def box(size, at=(0, 0, 0)):
@@ -141,7 +150,7 @@ def build_road(lamp):
     faces = [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k)[::-1] for i in range(len(s) - 1) for k in range(n - 1)]
     data = mesh("road", np.column_stack([points, camber]), faces, True)
     for name, values in (("across", left.reshape(-1)), ("along", np.repeat(s, n))):
-        data.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", values.astype(np.float32))
+        mark(data, name, values)
     add("road", data, materials.asphalt(lamp))
 
 
@@ -177,9 +186,9 @@ def build_ground():
         add("verge", mesh("verge", np.column_stack([rows.reshape(-1, 2), z]), faces, True), soil)
 
 
-def scatter(name, data, points, sizes):
+def scatter(name, data, points, sizes, dice=rng):
     """Many copies of one mesh, each turned at random. Every copy hangs on a small face of a hidden mesh."""
-    turns = rng.random(len(points)) * 2 * np.pi
+    turns = dice.random(len(points)) * 2 * np.pi
     corners, faces = [], []
     for i, (p, size, t) in enumerate(zip(points, sizes, turns)):
         for k in range(4):
@@ -193,51 +202,66 @@ def scatter(name, data, points, sizes):
     add(name, data, parent=holder)
 
 
-def tuft(blades, tall, spread):
-    points, faces = [], []
-    for _ in range(blades):
-        a, lean = rng.random() * 2 * np.pi, rng.random() * 0.75
-        root = np.array([*(rng.normal(0, spread, 2)), -0.02])
-        out, side = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
-        size, width = tall * (0.45 + 0.75 * rng.random()), 0.0035 + 0.004 * rng.random()
-        first = len(points)
-        for k in range(4):
-            t = k / 3
-            middle = root + out * size * lean * t ** 2 + np.array([0, 0, size * (t - 0.35 * lean * t ** 2)])
-            w = width * (1 - t) ** 0.7
-            points += [middle - side * w, middle + side * w]
-        faces += [(first + 2 * k, first + 2 * k + 1, first + 2 * k + 3, first + 2 * k + 2) for k in range(3)]
-    return points, faces
+def blades(dice, count, spread, tall, width, bend, stalks=False):
+    """Thin bent blades around one place. "up" goes from 0 at the foot to 1 at the tip, "own" is another number for each blade."""
+    up = np.array([0, 0.35, 0.72, 0.82, 0.93, 1] if stalks else [0, 0.22, 0.45, 0.68, 0.86, 1])
+    shape = np.array([1, 0.9, 0.8, 2.8, 2.0, 0] if stalks else [0.8, 1, 0.86, 0.6, 0.32, 0])  # stalks carry an ear
+    turn, lean = dice.uniform(0, 2 * np.pi, (count, 1)), bend * dice.beta(1.6, 1.8, (count, 1))
+    size = tall * (0.35 + 0.9 * dice.beta(2.0, 2.2, (count, 1)))
+    root = dice.uniform(-spread, spread, (count, 2)) if spread > 0.1 else dice.normal(0, spread, (count, 2))
+    out = size * lean * up ** 1.9
+    x, y = root[:, :1] + np.cos(turn) * out, root[:, 1:] + np.sin(turn) * out
+    z = -0.02 + size * (up - 0.42 * lean ** 2 * up ** 2.6)
+    face = turn + np.pi / 2 + dice.normal(0, 0.5, (count, 1)) + dice.normal(0, 0.9, (count, 1)) * up
+    half = width * dice.uniform(0.6, 1.3, (count, 1)) * shape / 2
+    left = np.stack([x - np.cos(face) * half, y - np.sin(face) * half, z], axis=-1)
+    right = np.stack([x + np.cos(face) * half, y + np.sin(face) * half, z], axis=-1)
+    points = np.concatenate([np.stack([left, right], axis=2)[:, :-1].reshape(count, -1, 3), left[:, -1:]], axis=1)
+    n = points.shape[1]
+    faces = [(i * n + 2 * k, i * n + 2 * k + 1, i * n + 2 * k + 3, i * n + 2 * k + 2) for i in range(count) for k in range(len(up) - 2)]
+    faces += [(i * n + n - 3, i * n + n - 2, i * n + n - 1) for i in range(count)]
+    data = mesh("blades", points.reshape(-1, 3), faces, True)
+    own = dice.random((count, 1)) if not stalks else np.ones((count, 1))
+    for name, values in (("up", np.tile(np.append(np.repeat(up[:-1], 2), 1), count)), ("own", np.repeat(own, n, axis=1).ravel())):
+        mark(data, name, values)
+    return data
 
 
 def build_grass():
-    green = materials.leaves("grass", (0.034, 0.054, 0.013), (0.150, 0.125, 0.050))
-    length = route.s[-1] - route.s[0]
-    # Tall tufts stand in the field, a low carpet fills the ground between them and thins out in the gravel.
-    for name, per_metre, start, shape, wide, kinds, low, high in (
-            ("grass", 85, 0.35, 1.7, 1.9, [(46, 0.15 + 0.045 * k, 0.05 + 0.012 * k) for k in range(6)], 0.5, 1.3),
-            ("low grass", 120, -0.02, 1.25, 1.7, [(38, 0.05 + 0.018 * k, 0.09) for k in range(4)], 0.5, 1.4)):
-        count = int(length * per_metre)
-        s = rng.uniform(route.s[0], route.s[-1], count)
-        side = rng.choice([-1, 1], count)
-        away = start + rng.gamma(shape, wide, count)
+    """A dense low carpet, tufts of several lengths and some dry stalks."""
+    rng.bit_generator.advance(1519696)  # as many numbers as an earlier grass used, so that trees and lamps stay where they were
+    dice = np.random.default_rng(41)
+    green = materials.grass("grass")
+    first, last = route.s[0], route.s[-1]
+    for name, per_metre, reach, kinds, low, high, patchy in (
+            ("carpet", 330, None, [(420, 0.17, 0.050 + 0.011 * k, 0.0034, 1.2) for k in range(5)], 0.7, 1.5, 0.25),
+            ("tufts", 250, (1.7, 2.1), [(85, 0.045 + 0.008 * k, 0.14 + 0.040 * k, 0.0044, 1.05) for k in range(7)], 0.40, 1.45, 1.0),
+            ("stalks", 42, (1.9, 2.0), [(6, 0.11, 0.38 + 0.06 * k, 0.0024, 0.55, True) for k in range(4)], 0.7, 1.15, 1.0)):
+        count = int((last - first) * per_metre)
+        s, side = dice.uniform(first, last, count), dice.choice([-1, 1], count)
+        away = 0.10 + dice.gamma(*reach, count) if reach else 15 * dice.random(count) ** 1.25
         xy = route.at(s, side * (ROAD_HALF + np.where(side > 0, route.lay_by(s), 0) + away))
         edge, _ = beside_road(xy)
         patch = fbm(xy[:, 0] / 2.6, xy[:, 1] / 2.6, 4, 8)
-        keep = (edge > 0.04) & (rng.random(count) < 0.25 + 1.6 * smooth((patch - 0.28) / 0.35)) & (rng.random(count) < 0.30 + smooth(edge / 0.8))
+        # At the asphalt the grass gets thinner in an uneven line.
+        rim = smooth((edge - 0.02 - 0.5 * fbm(xy[:, 0] / 0.5, xy[:, 1] / 0.5, 3, 21)) / 0.35)
+        keep = (edge > 0.05) & (dice.random(count) < 0.05 + rim)
+        keep &= dice.random(count) < 1 - patchy * (1 - (0.22 + 1.5 * smooth((patch - 0.28) / 0.35)))
         xy, edge, patch = xy[keep], edge[keep], patch[keep]
         points = np.column_stack([xy, height(xy, edge)])
-        sizes = low + (high - low) * np.clip(0.55 * rng.random(len(points)) + 0.9 * (patch - 0.25), 0, 1)
-        kind = rng.integers(0, len(kinds), len(points))
+        # Broad hollows and humps, so that it does not look like a lawn.
+        high_low = 0.72 + 0.56 * smooth((fbm(xy[:, 0] / 1.1, xy[:, 1] / 1.1, 3, 33) - 0.3) / 0.4)
+        sizes = high_low * (low + (high - low) * np.clip(0.55 * dice.random(len(xy)) + 0.9 * (patch - 0.25), 0, 1)) * (0.55 + 0.45 * rim[keep])
+        kind = dice.integers(0, len(kinds), len(xy))
         for k, form in enumerate(kinds):
-            data = mesh(f"{name} {k}", *tuft(*form))
+            data = blades(dice, *form)
             data.materials.append(green)
-            scatter(f"{name} {k}", data, points[kind == k], sizes[kind == k])
+            scatter(f"{name} {k}", data, points[kind == k], sizes[kind == k], dice=dice)
 
 
 def tree(tall):
-    """Trunk, branches that split five times, and leaves around their ends."""
-    wood, leaf_points, leaf_faces = [], [], []
+    """Trunk, branches that split five times, and leaves around their ends. The last list goes from 0 on the trunk to 1 at the twigs."""
+    wood, leaf_points, leaf_faces, up = [], [], [], []
 
     def grow(start, direction, length, radius, level):
         line, d = [np.array(start)], np.array(direction)
@@ -245,7 +269,9 @@ def tree(tall):
             d = d + rng.normal(0, 0.13, 3) + np.array([0, 0, 0.05])
             d /= np.linalg.norm(d)
             line.append(line[-1] + d * length / 4)
-        wood.append(tube(line, np.linspace(radius, radius * 0.62, 5), 7 if level < 2 else 4))
+        sides = 7 if level < 2 else 4
+        wood.append(tube(line, np.linspace(radius, radius * 0.62, 5), sides))
+        up.extend(np.repeat(np.maximum(level - 1 + np.arange(5) / 4, 0) / 5 if level else np.zeros(5), sides))
         if level >= 3:
             for _ in range(26):
                 p = line[rng.integers(1, 5)] + rng.normal(0, 0.24, 3)
@@ -262,7 +288,7 @@ def tree(tall):
             grow(line[rng.integers(3, 5)], d * 0.75 + away * 0.72, length * rng.uniform(0.62, 0.82), radius * 0.58, level + 1)
 
     grow((0, 0, -0.1), (0, 0, 1), tall * 0.34, tall * 0.021, 0)
-    return join(wood), (leaf_points, leaf_faces)
+    return join(wood), (leaf_points, leaf_faces), up
 
 
 def build_trees():
@@ -286,8 +312,9 @@ def build_trees():
     z = height(spots[:, :2], beside_road(spots[:, :2])[0])
     kind = rng.integers(0, 4, len(spots))
     for k in range(4):
-        (wood, wood_faces), (leaf, leaf_faces) = tree(6.2 + 0.7 * k)
+        (wood, wood_faces), (leaf, leaf_faces), up = tree(6.2 + 0.7 * k)
         data = mesh(f"tree {k}", list(wood) + [tuple(p) for p in leaf], list(wood_faces) + [tuple(i + len(wood) for i in f) for f in leaf_faces])
+        mark(data, "up", [*up, *[1] * len(leaf)])
         data.materials.append(bark)
         data.materials.append(foliage)
         data.polygons.foreach_set("material_index", [0] * len(wood_faces) + [1] * len(leaf_faces))
@@ -360,9 +387,9 @@ def build_wires():
     add("wires", mesh("wires", *join(lines)), dark)
 
 
-def light_of(name):
+def light_of(name, stills):
     """8 x 5 colors of a recording, all recordings equally bright. Dark ones would hardly light the road otherwise."""
-    image = bpy.data.images.load(str(STILLS / f"{name}.webp"), check_existing=True)
+    image = bpy.data.images.load(str(stills / f"{name}.webp"), check_existing=True)
     width, tall = image.size
     pixels = np.empty(width * tall * 4, np.float32)
     image.pixels.foreach_get(pixels)
@@ -375,7 +402,7 @@ def light_of(name):
     return small / grey.mean()
 
 
-def build_screens():
+def build_screens(stills):
     metal = materials.plain("screen frame", (0.03, 0.031, 0.034), 0.45, 0.6)
     concrete = materials.plain("screen foot", (0.10, 0.10, 0.095), 0.8)
     w, h = SCREEN
@@ -388,13 +415,32 @@ def build_screens():
                  + [tube([(x, 0.35, middle + 1), (x, 2.3, -0.1)], [0.06, 0.06], 8) for x in (-3.2, 0, 3.2)])
     foot = box((w - 0.6, 0.7, 0.34), (0, 0.25, 0.02))
     picture = [(-w / 2, 0, middle - h / 2), (w / 2, 0, middle - h / 2), (w / 2, 0, middle + h / 2), (-w / 2, 0, middle + h / 2)]
-    for i, name in enumerate(SIGNS):
+    for i, name in enumerate([*SIGNS, "letter"]):
         place, turn = (*route.signs[i], 0), route.sign_angle(i) + math.pi / 2
         add(f"{name} frame", mesh("frame", *frame), metal, place, turn)
         add(f"{name} foot", mesh("foot", *foot), concrete, place, turn)
         data = mesh("picture", picture, [(0, 1, 2, 3)])
         data.uv_layers.new().data.foreach_set("uv", [0, 0, 1, 0, 1, 1, 0, 1])
-        add(f"{name} picture", data, materials.screen(name, light_of(name)), place, turn)
+        add(f"{name} picture", data, materials.screen(name, light_of(name, stills) if name in SIGNS else np.ones((5, 8, 1)) * PAPER_LIGHT), place, turn)
+
+
+def build_letter_boards():
+    """Two direction boards without text beside the screen for letters. The page writes on them."""
+    blue = materials.plain("board blue", (0.016, 0.075, 0.270), 0.45)
+    white = materials.plain("board white", (0.62, 0.64, 0.66), 0.5)
+    steel = materials.plain("board post", (0.36, 0.37, 0.38), 0.45, 0.85)
+    for name, shot in SHOTS.items():
+        for i, ((x, y, z), w, h, facing) in enumerate(route.boards(shot)):
+            rim = 0.035 * h
+            plate = [(-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2)]
+            inner = [(a * (1 - 2 * k * rim / w), -0.004 * j, c * (1 - 2 * k * rim / h)) for j, k in ((1, 1), (2, 2)) for a, _, c in plate]
+            posts = [box((0.055 * h + 0.02, 0.05 * h + 0.02, z + h / 2 + 0.25), (side * 0.32 * w, 0.05 + 0.04 * h, (h / 2 - z - 0.25) / 2)) for side in (-1, 1)]
+            back = box((w, 0.03, h), (0, 0.018, 0))
+            data = mesh("letter board", *join([(plate, [(0, 1, 2, 3)]), (inner, [(0, 1, 2, 3), (4, 5, 6, 7)]), back, *posts]))
+            for material in (blue, white, steel):
+                data.materials.append(material)
+            data.polygons.foreach_set("material_index", [0, 1, 0] + [2] * 18)
+            add(f"letter board {name} {i}", data, place=(x, y, z), turn=facing + math.pi / 2)
 
 
 def build_far_lights():
@@ -434,29 +480,85 @@ def spot(name, watts, degrees, blend, color):
     return add(name, data)
 
 
+def brighten_sky(world, daylight=None):
+    """The upper sky gets the color of the page, the band above the hills keeps its warm light.
+
+    With `daylight`, things are lit in that color, otherwise everything turns as blue as the sky."""
+    tree = world.node_tree
+    background = next(n for n in tree.nodes if n.type == "BACKGROUND")
+    sky = background.inputs["Color"].links[0].from_socket
+    n = materials.Nodes.__new__(materials.Nodes)
+    n.tree = tree
+    up = n.add("ShaderNodeSeparateXYZ", out="Z", Vector=n.add("ShaderNodeTexCoord", out="Generated"))
+    seen = n.mix(n.ramp(up, 0.02, 0.34, 0.25, 1.0), sky, PAGE_LIGHT)
+    if daylight:
+        lit = n.mix(n.ramp(up, 0.02, 0.34, 0.25, 1.0), sky, daylight)
+        rays = n.tree.nodes.new("ShaderNodeLightPath").outputs
+        seen = n.mix(n.math("MAXIMUM", rays["Is Camera Ray"], rays["Is Glossy Ray"]), lit, seen)
+    tree.links.new(seen, background.inputs["Color"])
+
+
+def add_sun():
+    color, strength, high, side = SUN
+    data = bpy.data.lights.new("sun", "SUN")
+    data.color, data.energy, data.angle, data.volume_factor = color, strength, math.radians(1.5), 0.04
+    toward = float(route.heading(route.letter)) - math.radians(side)
+    aim(add("sun", data), (0, 0, 50), toward + math.pi, math.radians(high))
+
+
 # ---------- camera and picture ----------
 
 def aim(thing, place, heading, down):
-    """Lamps and cameras look along their own -z."""
-    direction = Vector((math.cos(heading) * math.cos(down), math.sin(heading) * math.cos(down), -math.sin(down)))
-    thing.matrix_world = Matrix.Translation(place) @ direction.to_track_quat("-Z", "Y").to_matrix().to_4x4()
+    """Lamps and cameras look along their own -z. Turned by angles, so that it also works straight down."""
+    thing.matrix_world = Matrix.Translation(place) @ Matrix.Rotation(heading - math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2 - down, 4, "X")
+
+
+def put(thing, key, value):
+    """Sets a value only if it is new. Blender prepares everything again that was touched, even if nothing changed."""
+    old = getattr(thing, key)
+    if abs(old - value) > 1e-7 * max(1, abs(old)):
+        setattr(thing, key, value)
+
+
+def output(tree, node):
+    return tree.nodes[node].outputs[0]
+
+
+def show_letter(shot=None):
+    """The screen for letters and its boards exist only in their own part. In the ride they would stand in the mist far ahead."""
+    for thing in bpy.data.objects:
+        if thing.name.startswith("letter"):
+            put(thing, "hide_render", shot is None or ("board" in thing.name and shot.boards != SHOTS[thing.name.split()[2]].boards))
+    put(output(bpy.data.materials["letter"].node_tree, "power"), "default_value", SCREEN_LIGHT if shot else 0)
+
+
+def set_letter_view(u, shot, camera, lamps):
+    set_view(route.letter, shot, camera, lamps)
+    show_letter(shot)
+    for lamp in lamps:
+        put(lamp.data, "energy", 0)  # by day the bicycle light is off
+    place, heading, down, camera.data.lens, camera.data.shift_y = route.letter_camera(u, shot)
+    if bpy.context.scene.compositing_node_group:  # maps have no mist
+        put(output(bpy.context.scene.compositing_node_group, "density"), "default_value", 0.04 * max(0.0, (place[2] - EYE) / 62) ** 1.8)
+    aim(camera, place, heading, down)
 
 
 def set_view(s, shot, camera, lamps):
+    show_letter()
     for i, name in enumerate(SIGNS):
-        bpy.data.materials[name].node_tree.nodes["power"].outputs[0].default_value = SCREEN_LIGHT * route.power(i, s)
+        put(output(bpy.data.materials[name].node_tree, "power"), "default_value", SCREEN_LIGHT * route.power(i, s))
     morning = route.morning(s)
-    bpy.context.scene.world.node_tree.nodes["morning"].outputs[0].default_value = morning ** 2.4
+    put(output(bpy.context.scene.world.node_tree, "morning"), "default_value", morning ** 2.4)
     for name, density in (("haze", 0.0018 + 0.0045 * morning ** 2), ("mist", 0.030 * max(0.0, morning - 0.2) / 0.8)):
-        bpy.data.materials[name].node_tree.nodes["density"].outputs[0].default_value = density
-        bpy.data.objects[name].hide_render = density == 0
+        put(output(bpy.data.materials[name].node_tree, "density"), "default_value", density)
+        put(bpy.data.objects[name], "hide_render", density == 0)
     level = route.lamp(s)
     for material in bpy.data.materials:
         for node in material.node_tree.nodes:
             if node.name.startswith("lamp"):
-                node.outputs[0].default_value = level
+                put(node.outputs[0], "default_value", level)
     for light, watts in zip(lamps, (WIDE_BEAM, FAR_BEAM)):
-        light.data.energy = watts * level
+        put(light.data, "energy", watts * level)
     eye, heading, lens, shift = route.camera(s, shot)
     aim(camera, (*eye, EYE), heading, 0)
     camera.data.lens, camera.data.shift_y = lens, shift
@@ -466,6 +568,22 @@ def set_view(s, shot, camera, lamps):
     lamp = eye + 0.45 * np.array([math.cos(ride), math.sin(ride)])
     for light, down in zip(lamps, (0.085, 0.055)):
         aim(light, (*lamp, 1.02), ride, down)
+
+
+def letter_corners(camera, shot, width, height_):
+    """The same for the screen for letters and its two boards. Left out while a corner is behind the camera."""
+    bpy.context.view_layer.update()
+    view = camera.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(), x=width, y=height_) @ camera.matrix_world.inverted()
+    name = next(name for name in SHOTS if SHOTS[name] is shot)
+    found = {}
+    for key, thing in (("letter", "letter picture"), ("sign-1", f"letter board {name} 0"), ("sign-2", f"letter board {name} 1")):
+        plate = bpy.data.objects[thing]
+        points = [view @ (plate.matrix_world @ plate.data.vertices[k].co).to_4d() for k in (3, 2, 1, 0)]
+        if all(p.w > 0.05 for p in points):
+            flat = [((p.x / p.w + 1) / 2 * width, (1 - p.y / p.w) / 2 * height_) for p in points]
+            if min(x for x, _ in flat) < width and max(x for x, _ in flat) > 0 and min(y for _, y in flat) < height_ and max(y for _, y in flat) > 0:
+                found[key] = [round(v, 2) for xy in flat for v in xy]
+    return found
 
 
 def corners_in_picture(camera, s, width, height_):
@@ -502,7 +620,7 @@ def set_up(shot, width, samples):
     for device in devices.devices:
         device.use = device.type == "OPTIX"
     c = scene.cycles
-    c.device, c.samples, c.adaptive_threshold = "GPU", samples, 0.015
+    c.device, c.samples, c.adaptive_threshold = "GPU", samples, 0.03
     c.use_denoising, c.denoiser, c.denoising_prefilter = True, "OPTIX", "ACCURATE"
     c.max_bounces, c.glossy_bounces, c.diffuse_bounces, c.volume_bounces, c.transparent_max_bounces = 5, 3, 2, 0, 4
     c.sample_clamp_indirect = 4
@@ -511,6 +629,7 @@ def set_up(shot, width, samples):
     r.use_persistent_data = True
     r.image_settings.file_format = "PNG"
     r.image_settings.color_depth = "16"
+    r.image_settings.compression = 0  # packing a picture takes two to three seconds, and the files are only needed for a day
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.view_settings.exposure = 0.6
@@ -526,14 +645,41 @@ def set_up(shot, width, samples):
     return scene
 
 
-def build(scene):
+def add_descent_mist(scene):
+    """Mist in the color of the page, thicker the higher the camera is. The way down starts in it, at the bottom it is gone.
+
+    The distances come from a second layer without the haze of the scene, because haze makes them noisy.
+    """
+    air = bpy.data.collections.new("air")
+    scene.collection.children.link(air)
+    for name in ("haze", "mist"):
+        scene.collection.objects.unlink(bpy.data.objects[name])
+        air.objects.link(bpy.data.objects[name])
+    clean = scene.view_layers.new("distances")
+    clean.layer_collection.children["air"].exclude = True
+    clean.use_pass_mist, clean.samples, clean.cycles.use_denoising = True, 12, False
+    mist = scene.world.mist_settings
+    mist.start, mist.depth, mist.falloff = 0, 300, "LINEAR"
+    tree = scene.compositing_node_group
+    layers = tree.nodes.new("CompositorNodeRLayers")
+    layers.layer = "distances"
+    end = next(n for n in tree.nodes if n.type == "GROUP_OUTPUT").inputs[0]
+    picture = end.links[0].from_socket
+    n = materials.Nodes.__new__(materials.Nodes)
+    n.tree = tree
+    density = n.add("ShaderNodeValue", settings={"name": "density"})
+    clear = n.math("EXPONENT", n.math("MULTIPLY", n.math("MULTIPLY", layers.outputs["Mist"], density), -300.0))
+    tree.links.new(n.mix(clear, PAGE_LIGHT, picture), end)
+
+
+def build(scene, stills=STILLS):
     camera = add("camera", bpy.data.cameras.new("camera"))
     camera.data.sensor_width, camera.data.sensor_fit = 36, "HORIZONTAL"
     camera.data.clip_end = 6000
     scene.camera = camera
     lamps = [spot("wide beam", WIDE_BEAM, 84, 1.0, (1.0, 0.93, 0.82)), spot("far beam", FAR_BEAM, 26, 1.0, (1.0, 0.95, 0.87))]
     scene.world = bpy.data.worlds.new("sky")
-    materials.sky(scene.world, float(route.heading(route.stops[0])) - 0.32, float(route.heading(route.s[-1])) + 0.16)
+    materials.sky(scene.world, float(route.heading(route.stops[0])) - 0.32, float(route.heading(route.letter)) + 0.16)
     build_road(lamps[0])
     build_ground()
     build_grass()
@@ -541,7 +687,8 @@ def build(scene):
     build_posts(lamps[0])
     build_arrow_boards(lamps[0])
     build_wires()
-    build_screens()
+    build_screens(stills)
+    build_letter_boards()
     build_far_lights()
     build_haze()
     return camera, lamps
@@ -551,30 +698,43 @@ def main():
     parser = argparse.ArgumentParser(description="Renders the frames of the night ride.")
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--shot", choices=SHOTS, default="wide")
-    parser.add_argument("--frames", help="first-last or first-last:step, all if left out")
+    parser.add_argument("--part", choices=["ride", "letter"], default="ride", help="the ride, or the way down to the screen for letters")
+    parser.add_argument("--frames", help="first-last, first-last:step or single ones as 0,120,291. All if left out")
     parser.add_argument("--width", type=int)
-    parser.add_argument("--samples", type=int, default=128)
+    parser.add_argument("--samples", type=int, default=64)
+    parser.add_argument("--stills", type=pathlib.Path, default=STILLS, help="pictures of the recordings that light the road")
     parser.add_argument("--stop-file", type=pathlib.Path, help="rendering ends before the next frame when this file exists")
     args = parser.parse_args()
 
     shot = SHOTS[args.shot]
-    places, _ = route.frames(shot)
+    places = route.frames(shot)[0] if args.part == "ride" else np.linspace(0, 1, shot.letter)
     wanted = range(len(places))
     if args.frames:
-        span, _, step = args.frames.partition(":")
-        first, _, last = span.partition("-")
-        wanted = range(int(first), int(last or first) + 1, int(step or 1))
+        wanted = []
+        for part_ in args.frames.split(","):
+            span, _, step = part_.partition(":")
+            first, _, last = span.partition("-")
+            wanted += range(int(first), int(last or first) + 1, int(step or 1))
     args.out.mkdir(parents=True, exist_ok=True)
 
     clock = time.perf_counter()
     scene = set_up(shot, args.width or shot.width, args.samples)
-    camera, lamps = build(scene)
+    camera, lamps = build(scene, args.stills)
+    if args.part == "letter":
+        brighten_sky(scene.world, DAYLIGHT)
+        add_sun()
+        add_descent_mist(scene)
     print(f"scene built in {time.perf_counter() - clock:.0f} s", file=sys.stderr)
     corner_file = args.out / "corners.json"
     corners = json.loads(corner_file.read_text()) if corner_file.exists() else {}
     for frame in wanted:
-        set_view(places[frame], shot, camera, lamps)
-        corners[str(frame)] = corners_in_picture(camera, places[frame], scene.render.resolution_x, scene.render.resolution_y)
+        size = scene.render.resolution_x, scene.render.resolution_y
+        if args.part == "ride":
+            set_view(places[frame], shot, camera, lamps)
+            corners[str(frame)] = corners_in_picture(camera, places[frame], *size)
+        else:
+            set_letter_view(places[frame], shot, camera, lamps)
+            corners[str(frame)] = letter_corners(camera, shot, *size)
         corner_file.write_text(json.dumps(corners))
         picture = args.out / f"{frame:04d}.png"
         if picture.exists():
