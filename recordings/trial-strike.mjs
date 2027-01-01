@@ -1,9 +1,9 @@
-// The live page with the live market. The order that is pressed here stays in the browser, the coin at the back is the
-// real order that the Python tool sent to the test exchange.
+// The page with the live market. The order that is pressed here stays in the browser, the one further down is the
+// real order that the Python tool sent to the test exchange. It ends where it begins.
 const site = process.env.TRIAL_STRIKE_URL ?? 'https://trial-strike.vercel.app/';
 
-// At the right edge the pointer covers nothing, and no price opens under it.
-const aside = [1439, 290];
+// Free green between the coin and the relief: here the pointer covers nothing.
+const aside = [1365, 635];
 
 const top = (page, selector) => page.evaluate(
   selector => document.querySelector(selector).getBoundingClientRect().top + scrollY,
@@ -13,52 +13,54 @@ const top = (page, selector) => page.evaluate(
 export default {
   url: site,
   viewport: { width: 1440, height: 900 },
-  poster: 7,
-  quality: { h264: 28, av1: 44 }, // the fire and the metal need many bytes
-  note: 'Recorded on the live page with the live prices of Binance\'s test exchange and with play money. The pressed order is matched in the browser, the coin at the back is a real order on the test exchange.',
+  poster: 0.3,
+  note: 'Recorded with the live prices of Binance\'s test exchange and with play money. The pressed order is matched in the browser. The order further down was really sent to the test exchange by the Python tool.',
 
-  async prepare({ page, moveTo }) {
+  async prepare({ page, moveTo, wait }) {
     await page.locator('#scene[data-state="live"]').waitFor();
     await page.locator('#price-note', { hasText: 'live' }).waitFor();
-    await page.locator('#tool').waitFor();
-    // So long the market needs to fill the canyon with its own plates.
-    await page.waitForTimeout(40_000);
-    await moveTo(...aside);
+    await page.locator('#tool-filled', { hasText: 'BTC at' }).waitFor();
+    await moveTo(...aside, 200);
+    // So long the relief needs to take the shape of the live order book.
+    await wait(8000);
   },
 
   steps: [
     {
-      cue: 'The live order book of the test exchange: buyers in copper, sellers in steel',
+      cue: 'One coin and one number: the live price of Binance\'s test exchange',
       async run({ wait }) {
-        await wait(2600);
+        await wait(2200);
       },
     },
     {
       cue: 'One press, and a play-money order is matched with the best live offer',
       async run({ page, click, moveTo, wait }) {
-        await click('#buy', 900);
+        await click('#buy', 1000);
         await page.locator('#receipt').waitFor();
         await wait(300);
-        await moveTo(...aside, 900);
-        await wait(3000);
+        await moveTo(...aside, 1000);
+        await wait(2400);
       },
     },
     {
-      cue: 'The coin at the back: an order the Python tool really placed, step by step',
-      async run({ page, scrollTo, wait }) {
-        await scrollTo(await top(page, '#second'), 1500);
-        await wait(5200);
-      },
-    },
-    {
-      cue: 'Closing your own order shows the result',
-      async run({ page, click, moveTo, scrollTo, wait }) {
-        await scrollTo(0, 1300);
-        await click('#close', 900);
+      cue: 'Closing it shows the result',
+      async run({ page, click, moveTo, wait }) {
+        await click('#close', 1000);
         await page.locator('#word', { hasText: 'Closed at' }).waitFor();
-        await wait(700);
-        await moveTo(...aside, 900);
+        await wait(300);
+        await moveTo(...aside, 1000);
         await wait(1500);
+      },
+    },
+    {
+      cue: 'Further down: an order that the Python tool really sent to the test exchange',
+      async run({ page, scrollTo, wait }) {
+        await scrollTo(await top(page, '#second'), 1800);
+        await wait(3600);
+        await scrollTo(0, 1800);
+        // The result of the closed order goes away by itself, and the page looks as it did at the start.
+        await page.locator('#word').waitFor({ state: 'hidden' });
+        await wait(900);
       },
     },
   ],

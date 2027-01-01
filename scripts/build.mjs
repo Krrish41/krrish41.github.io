@@ -1,4 +1,5 @@
 // Builds the pages from content/, recordings/ and site/ into dist/.
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -111,8 +112,13 @@ const small = project => `
       </li>`;
 const layout = await read('content/layout.html');
 const mark = (await read('content/mark.svg')).trim();
+// LinkedIn and others keep a share picture as long as its address stays the same. So a changed picture gets a new one.
+async function shared(image) {
+  const content = await readFile(path.join(root, 'site', image));
+  return `${origin}${image}?v=${createHash('sha256').update(content).digest('hex').slice(0, 8)}`;
+}
 async function page(address, { title, description, main, image = '/images/preview.jpg', first = '' }) {
-  const values = { title: escape(title), description: escape(description), main, url: origin + address, image: origin + image, first };
+  const values = { title: escape(title), description: escape(description), main, url: origin + address, image: await shared(image), first };
   values.place = address === '/' ? 'home' : 'page';
   // The home page starts with the name, so the header has only the mark there.
   values.brand = address === '/' ? `<span>${mark}</span>` : `<a class="name" href="/">${mark}Krrish Ranjan</a>`;

@@ -1,29 +1,37 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 22.1,
+  "seconds": 22.9,
   "cues": [
     {
       "at": 0,
       "text": "The day follows the scroll bar, without a line of JavaScript"
     },
     {
-      "at": 3.4,
+      "at": 2.9,
       "text": "The cloud is a checkbox: one click, and it rains"
     },
     {
-      "at": 5.5,
+      "at": 4.6,
       "text": "So are the five cans on the fence"
     },
     {
-      "at": 11.5,
+      "at": 10,
       "text": "Night falls, and behind the window somebody is still up"
     },
     {
-      "at": 16.1,
-      "text": "Even the lamp can be switched off, and on again"
+      "at": 13.7,
+      "text": "The logs are targets, and a CSS counter counts the hits"
     },
     {
-      "at": 18.5,
+      "at": 15.8,
+      "text": "A click on the coffee, and he takes a sip"
+    },
+    {
+      "at": 18,
+      "text": "The screens can show a game instead of code"
+    },
+    {
+      "at": 20,
       "text": "Scroll up, and the day runs backwards"
     }
   ]

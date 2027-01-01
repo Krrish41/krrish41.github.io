@@ -1,0 +1,35 @@
+{
+  "recorded": "2027-01-01",
+  "seconds": 24,
+  "note": "The days and ticks shown are made up.",
+  "cues": [
+    {
+      "at": 0,
+      "text": "Five problems a day: four are solved, one part of the ring is still dark"
+    },
+    {
+      "at": 2.6,
+      "text": "Three hints, one after the other"
+    },
+    {
+      "at": 5.2,
+      "text": "Solved, and the ring closes"
+    },
+    {
+      "at": 8.5,
+      "text": "Progress shows what you solved alone and what with hints"
+    },
+    {
+      "at": 11.4,
+      "text": "A solved problem opens its solution, step by step"
+    },
+    {
+      "at": 17.3,
+      "text": "Below it stands the Java, explained"
+    },
+    {
+      "at": 19.8,
+      "text": "A tick can be taken back"
+    }
+  ]
+}

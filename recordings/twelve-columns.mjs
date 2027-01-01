@@ -1,76 +1,83 @@
-// SITES=http://localhost:5310/ records the local page.
+// SITES=http://localhost:5310/ records the local page. For the recorder with its own clock.
 // It ends where it begins: the widest room with every piece at its first place, and the pointer beside the room.
 const START = [1020, 590];
-const more = page => page.getByRole('button', { name: 'One column more', exact: true });
 const widthButton = (page, name) => page.locator('.widths').getByRole('button', { name, exact: true });
+
+// Waits until the furniture stands.
+async function settled({ page, wait }, rest) {
+  await wait(100);
+  while (await page.evaluate(() => Boolean(pull) || room.moves)) await wait(66);
+  await wait(rest);
+}
 
 export default {
   url: `${process.env.SITES ?? 'https://krrish41.github.io/'}twelve-columns/`,
   viewport: { width: 1120, height: 700 },
-  poster: 0.3,
-  async prepare({ page, click, moveTo, wait }) {
+  poster: 0.9,
+  async prepare({ page, moveTo, wait }) {
     await page.locator('.stage.ready').waitFor();
-    // The page would begin its own tour. A click on a width stops it.
-    await click(widthButton(page, 'xxl'), 100);
     await moveTo(...START, 100);
-    await wait(2500);
+    await wait(1500);
+    // The arrow on the floor comes and goes. The video begins while it is away.
+    while (await page.evaluate(() => performance.now() % 1700) > 40) await wait(34);
   },
   steps: [
     {
-      cue: 'Pull the wall, and the furniture moves to where Bootstrap puts it',
-      async run({ page, point, moveTo, wait }) {
-        await wait(400);
-        await point('.wall svg', 600);
-        const { x, y, width, height } = await page.locator('.wall svg').boundingBox();
+      cue: 'Pull the wall, and Bootstrap gives every piece a new place',
+      async run(tools) {
+        const { page, point, moveTo, wait } = tools;
+        await wait(900);
+        await point('.wall-grip', 700);
+        const { x, y, width, height } = await page.locator('.wall-grip').boundingBox();
         const [left, top] = [x + width / 2, y + height / 2];
         await page.mouse.down();
-        for (const way of [150, 270, 390]) {
-          await moveTo(left - way, top, 850);
-          await wait(450);
-        }
+        await moveTo(left - 170, top, 900);
+        await settled(tools, 350);
+        await moveTo(left - 390, top, 1100);
+        await settled(tools, 450);
         await page.mouse.up();
-        await wait(200);
       },
     },
     {
-      cue: 'Each breakpoint has its own places',
-      async run({ page, click, wait }) {
-        await click(widthButton(page, 'lg'), 600);
-        await wait(1700);
+      cue: 'Nothing leaves the room: one piece after the other glides over the floor',
+      async run(tools) {
+        await tools.click(widthButton(tools.page, 'md'), 600);
+        await settled(tools, 300);
       },
     },
     {
-      cue: 'Give the table more columns, and it grows',
-      async run({ page, click, wait }) {
-        await click(page.getByRole('button', { name: /^Table,/ }), 600);
-        await wait(400);
-        await click(more(page), 600);
-        await wait(500);
-        for (let i = 0; i < 2; i += 1) {
-          await click(more(page), 100);
-          await wait(500);
-        }
+      cue: 'Carry a piece, and the free strips light up',
+      async run(tools) {
+        const { page, point, moveTo, wait } = tools;
+        const lamp = page.getByRole('button', { name: /^Lamp,/ });
+        await point(lamp, 600);
+        await wait(350);
+        const { x, y, width, height } = await lamp.boundingBox();
+        const [left, top] = [x + width / 2, y + height / 2];
+        await page.mouse.down();
+        await moveTo(left + 150, top, 1000);
         await wait(300);
+        await page.mouse.up();
+        await settled(tools, 250);
       },
     },
     {
       cue: 'The markup of the room is ready to copy',
       async run({ page, scrollTo, moveTo, wait }) {
         const top = await page.locator('#markup').evaluate(element => element.getBoundingClientRect().top + scrollY);
-        await Promise.all([scrollTo(top, 1000), moveTo(...START, 800)]);
-        await wait(1500);
+        await Promise.all([scrollTo(top, 900), moveTo(...START, 800)]);
+        await wait(1100);
       },
     },
     {
       cue: 'One click puts everything back',
-      async run({ page, click, scrollTo, moveTo, wait }) {
-        await click('.reset', 700);
-        await wait(300);
-        await page.keyboard.press('Escape'); // lets go of the table
-        await Promise.all([scrollTo(0, 900), moveTo(600, 560, 900)]);
+      async run(tools) {
+        const { page, click, scrollTo, moveTo } = tools;
+        await click('.reset', 600);
+        await Promise.all([scrollTo(0, 800), moveTo(600, 560, 800)]);
         await click(widthButton(page, 'xxl'), 400);
-        await moveTo(...START, 800);
-        await wait(1300);
+        await moveTo(...START, 700);
+        await settled(tools, 700);
       },
     },
   ],

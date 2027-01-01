@@ -30,47 +30,64 @@ export default {
     {
       cue: 'The day follows the scroll bar, without a line of JavaScript',
       async run({ page, scrollTo, wait }) {
-        await wait(1000);
-        await scrollTo(await hold(page, 'morning'), 2400);
+        await wait(700);
+        await scrollTo(await hold(page, 'morning'), 2200);
       },
     },
     {
       cue: 'The cloud is a checkbox: one click, and it rains',
       async run(tools) {
         await press(tools, tools.page.locator('.rain-cloud'), 600);
-        await tools.wait(1500);
+        await tools.wait(1100);
       },
     },
     {
       cue: 'So are the five cans on the fence',
       async run(tools) {
-        await Promise.all([tools.scrollTo(await hold(tools.page, 'evening'), 2900), tools.moveTo(300, 560, 1600)]);
+        await Promise.all([tools.scrollTo(await hold(tools.page, 'evening'), 2700), tools.moveTo(300, 560, 1600)]);
         for (let can = 0; can < 5; can += 1) await press(tools, tools.page.locator('.can').nth(can), can ? 260 : 450);
-        await tools.wait(1500);
+        await Promise.all([tools.wait(1100), tools.moveTo(950, 590, 500)]);
       },
     },
     {
       cue: 'Night falls, and behind the window somebody is still up',
       async run({ page, scrollTo, moveTo, wait }) {
         const bottom = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-        await Promise.all([scrollTo(bottom, 4200), moveTo(960, 620, 1500)]);
-        await wait(400);
+        await Promise.all([scrollTo(bottom, 3500), moveTo(348, 530, 1800)]);
+        await wait(200);
       },
     },
     {
-      cue: 'Even the lamp can be switched off, and on again',
+      cue: 'The logs are targets, and a CSS counter counts the hits',
       async run(tools) {
-        await press(tools, tools.page.locator('.lamp'), 700, 0.6);
-        await tools.wait(900);
-        await press(tools, tools.page.locator('.lamp'), 50, 0.6);
+        for (const log of [9, 6, 12]) {
+          await press(tools, tools.page.locator('.log').nth(log), log === 9 ? 500 : 380);
+          await tools.wait(120);
+        }
+        await tools.wait(450);
+      },
+    },
+    {
+      cue: 'A click on the coffee, and he takes a sip',
+      async run(tools) {
+        await press(tools, tools.page.locator('.cup'), 650);
+        await tools.wait(1500);
+      },
+    },
+    {
+      cue: 'The screens can show a game instead of code',
+      async run(tools) {
+        await press(tools, tools.page.locator('.channel label').nth(1), 700, 0.3);
+        await tools.wait(150);
+        await tools.moveTo(395, 330, 450); // off the game
         await tools.wait(700);
       },
     },
     {
       cue: 'Scroll up, and the day runs backwards',
       async run({ scrollTo, moveTo, wait }) {
-        await Promise.all([scrollTo(0, 3000), moveTo(...START, 1500)]);
-        await wait(600);
+        await Promise.all([scrollTo(0, 2500), moveTo(...START, 1500)]);
+        await wait(400);
       },
     },
   ],

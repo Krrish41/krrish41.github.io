@@ -4,22 +4,22 @@
   "cues": [
     {
       "at": 0,
-      "text": "Pull the wall, and the furniture moves to where Bootstrap puts it"
+      "text": "Pull the wall, and Bootstrap gives every piece a new place"
     },
     {
-      "at": 5.2,
-      "text": "Each breakpoint has its own places"
+      "at": 6.5,
+      "text": "Nothing leaves the room: one piece after the other glides over the floor"
     },
     {
-      "at": 7.7,
-      "text": "Give the table more columns, and it grows"
+      "at": 9.7,
+      "text": "Carry a piece, and the free strips light up"
     },
     {
-      "at": 12.3,
+      "at": 12.6,
       "text": "The markup of the room is ready to copy"
     },
     {
-      "at": 14.8,
+      "at": 14.7,
       "text": "One click puts everything back"
     }
   ]

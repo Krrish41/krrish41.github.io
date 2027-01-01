@@ -1,23 +1,23 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 20.5,
-  "note": "Recorded on the live page with the live prices of Binance's test exchange and with play money. The pressed order is matched in the browser, the coin at the back is a real order on the test exchange.",
+  "seconds": 19.5,
+  "note": "Recorded with the live prices of Binance's test exchange and with play money. The pressed order is matched in the browser. The order further down was really sent to the test exchange by the Python tool.",
   "cues": [
     {
       "at": 0,
-      "text": "The live order book of the test exchange: buyers in copper, sellers in steel"
+      "text": "One coin and one number: the live price of Binance's test exchange"
     },
     {
-      "at": 2.6,
+      "at": 2.2,
       "text": "One press, and a play-money order is matched with the best live offer"
     },
     {
-      "at": 8.1,
-      "text": "The coin at the back: an order the Python tool really placed, step by step"
+      "at": 7.2,
+      "text": "Closing it shows the result"
     },
     {
-      "at": 14.8,
-      "text": "Closing your own order shows the result"
+      "at": 11.3,
+      "text": "Further down: an order that the Python tool really sent to the test exchange"
     }
   ]
 }
