@@ -1,4 +1,7 @@
 // One day in the mountains. SITES=http://localhost:5310/ records the local page.
+// It ends where it begins: at the top, at dawn.
+const START = [860, 500];
+
 // Where a part of the day holds its words still
 const hold = (page, part) => page.evaluate(name => {
   const box = document.querySelector(`section.${name}`);
@@ -18,10 +21,10 @@ export default {
   url: `${process.env.SITES ?? 'https://krrish41.github.io/'}capstone-project1/`,
   viewport: { width: 1280, height: 800 },
   poster: 0.3,
-  async prepare({ page, moveTo }) {
+  async prepare({ page, moveTo, wait }) {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await moveTo(860, 500, 200);
-    await page.waitForTimeout(1500);
+    await moveTo(...START, 200);
+    await wait(1500);
   },
   steps: [
     {
@@ -50,18 +53,24 @@ export default {
       cue: 'Night falls, and behind the window somebody is still up',
       async run({ page, scrollTo, moveTo, wait }) {
         const bottom = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-        await Promise.all([scrollTo(bottom, 4600), moveTo(960, 620, 1500)]);
-        await wait(700);
+        await Promise.all([scrollTo(bottom, 4200), moveTo(960, 620, 1500)]);
+        await wait(400);
       },
     },
     {
       cue: 'Even the lamp can be switched off, and on again',
       async run(tools) {
         await press(tools, tools.page.locator('.lamp'), 700, 0.6);
-        await tools.wait(1100);
+        await tools.wait(900);
         await press(tools, tools.page.locator('.lamp'), 50, 0.6);
-        await tools.moveTo(1040, 600, 600);
-        await tools.wait(1600);
+        await tools.wait(700);
+      },
+    },
+    {
+      cue: 'Scroll up, and the day runs backwards',
+      async run({ scrollTo, moveTo, wait }) {
+        await Promise.all([scrollTo(0, 3000), moveTo(...START, 1500)]);
+        await wait(600);
       },
     },
   ],

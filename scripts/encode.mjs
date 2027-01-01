@@ -22,8 +22,10 @@ for (const name of names) {
   const folder = path.join(root, '.frames', name);
   const { recorded, seconds, note, cues } = JSON.parse(await readFile(path.join(folder, 'recording.json'), 'utf8'));
   const { default: recording } = await import(`../recordings/${name}.mjs`);
-  const { h264 = 25, av1 = 38, still: stillQuality = 80 } = recording.quality ?? {};
-  const input = ['-f', 'concat', '-i', path.join(folder, 'frames.txt'), '-t', String(seconds), '-vf', 'fps=30,format=yuv420p', '-an'];
+  // Width: 1120 instead of 1280, for a picture so restless that it gets too large otherwise. It has to stay 16:10.
+  const { h264 = 25, av1 = 38, still: stillQuality = 80, width = 1280 } = recording.quality ?? {};
+  const size = width === 1280 ? '' : `scale=${width}:-2:flags=lanczos,`;
+  const input = ['-f', 'concat', '-i', path.join(folder, 'frames.txt'), '-t', String(seconds), '-vf', `fps=30,${size}format=yuv420p`, '-an'];
   const file = extension => path.join(out, `${name}.${extension}`);
 
   await Promise.all([

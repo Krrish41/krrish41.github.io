@@ -1,22 +1,30 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 19.2,
+  "seconds": 23.7,
   "cues": [
     {
       "at": 0,
-      "text": "The pointer opens the night inside the day"
+      "text": "Pulling the sun along its way turns the morning into evening and night"
     },
     {
-      "at": 3.8,
-      "text": "Scrolling leads through the gate into the courtyard"
+      "at": 3.5,
+      "text": "Scrolling leads through the gate and from room to room"
     },
     {
-      "at": 6.8,
-      "text": "A guest books a room for tonight. The price is there before"
+      "at": 7.6,
+      "text": "The calendar shows the price and the free rooms of every night"
     },
     {
-      "at": 14.7,
-      "text": "The manager sees the house: one more window is lit"
+      "at": 11.5,
+      "text": "In the room, the window changes the light. Then the guest books it"
+    },
+    {
+      "at": 16.2,
+      "text": "The manager sees the house with one more window lit, and what is booked most"
+    },
+    {
+      "at": 21,
+      "text": "Back at the villa the sun rises again"
     }
   ]
 }

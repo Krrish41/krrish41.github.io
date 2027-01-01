@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 
 const port = 5371;
@@ -16,14 +16,28 @@ before(async () => {
   await new Promise(resolve => server.stdout.once('data', resolve));
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' });
 });
+// Also after a failure, otherwise its page goes on and slows down all tests that follow.
+afterEach(() => Promise.all(browser.contexts().map(context => context.close())));
 after(async () => {
   await browser?.close();
   server?.kill();
 });
 
+// Nothing that a test does may open a program on this computer. Mail addresses end up in window.sent instead.
+const keepMailInside = context => context.addInitScript(() => {
+  window.sent = [];
+  const keep = (event, address) => { event.preventDefault(); window.sent.push(address); };
+  addEventListener('openmail', event => keep(event, event.detail));
+  addEventListener('click', event => {
+    const link = event.target.closest?.('a[href^="mailto:"]');
+    if (link) keep(event, link.href);
+  }, true);
+});
+
 // With plain: true the ride has no pictures to show, so the page keeps its simple form.
 async function open(address, { plain, ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+  await keepMailInside(context);
   // A busy computer looks like a slow connection, and then no video plays by itself.
   await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: undefined }));
   const page = await context.newPage();
@@ -116,6 +130,33 @@ test('a recording plays when it is in view and loads nothing before', async () =
   assert.ok(await video.evaluate(element => element.paused), 'the first one goes on playing');
   assert.deepEqual(errors, []);
   await close();
+});
+
+test('every recording below the ride plays by itself as soon as it is in view', async () => {
+  for (const [width, height, most] of [[1440, 900, 4], [390, 844, 2]]) {
+    const { page, errors, close } = await open('/', { viewport: { width, height } });
+    const names = await page.evaluate(() => [...document.querySelectorAll('.map :is(.stop, li):has(.screen source)')].map(({ id }) => id));
+    assert.ok(names.length > 10, names.join(', '));
+    const wrong = [];
+    for (const name of names) {
+      await page.evaluate(name => {
+        const item = document.getElementById(name);
+        (item.closest('.small[data-staged]') ? item : item.querySelector('.screen')).scrollIntoView({ block: 'center', behavior: 'instant' });
+      }, name);
+      // This one, and whatever else can be seen.
+      await page.waitForFunction(name => {
+        const plays = video => !video.paused && video.currentTime > 0.1;
+        const share = ({ top, bottom, height }) => (Math.min(bottom, innerHeight) - Math.max(top, 0)) / height;
+        return plays(document.getElementById(name).querySelector('video'))
+          && [...document.querySelectorAll('.map .stop video')].every(video => share(video.getBoundingClientRect()) < 0.5 || plays(video));
+      }, name).catch(() => wrong.push(name));
+      const together = await page.evaluate(() => [...document.querySelectorAll('video')].filter(video => !video.paused).length);
+      assert.ok(together <= most, `${together} recordings at the same time near ${name} at ${width} px`);
+    }
+    assert.deepEqual(wrong, [], `at ${width} px`);
+    assert.deepEqual(errors, []);
+    await close();
+  }
 });
 
 test('a line of the cue sheet jumps to its moment and is marked', async () => {
@@ -225,8 +266,9 @@ test('going up and down the small things quickly stops no recording for good', a
   await close();
 });
 
-test('the road on the map runs beside the text, never through it', async () => {
-  const { page, close } = await open('/', { viewport: { width: 1440, height: 900 } });
+// With motion the last scene covers the map before its text appears (see the test about the message on the last screen). Without, it follows below the map.
+for (const reducedMotion of ['no-preference', 'reduce']) test(`the road on the map runs beside the text, never through it (motion: ${reducedMotion})`, async () => {
+  const { page, close } = await open('/', { viewport: { width: 1440, height: 900 }, reducedMotion });
   const wrong = [];
   for (const width of [360, 390, 430, 768, 1000, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
@@ -240,7 +282,7 @@ test('the road on the map runs beside the text, never through it', async () => {
       const found = new Set();
       while (walker.nextNode()) {
         const { currentNode: node } = walker;
-        if (!node.data.trim() || !node.parentElement.closest('.map, .contact') || !node.parentElement.checkVisibility()) continue;
+        if (!node.data.trim() || !node.parentElement.closest('.map, .contact:not([data-scene=ride])') || !node.parentElement.checkVisibility()) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const { left, right, top, bottom } of range.getClientRects()) {
@@ -263,6 +305,8 @@ test('without JavaScript everything is readable and the videos have controls', a
   assert.ok(await firstVideo(page).isVisible());
   assert.notEqual(await firstVideo(page).getAttribute('controls'), null);
   assert.match(await page.locator('.cues a').first().getAttribute('href'), /\.mp4#t=0$/);
+  const pictures = await page.locator('.recording video').evaluateAll(videos => videos.map(video => video.poster || getComputedStyle(video).backgroundImage));
+  assert.ok(pictures.every(picture => picture.includes('.webp')), pictures.join(', '));
   await close();
 });
 

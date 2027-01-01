@@ -1,5 +1,6 @@
 // The last scene. "About" stays where it is, the camera dives through the map down to the road,
 // and there is a fifth screen, on which the visitor writes. GitHub and LinkedIn are the signs beside it.
+import { startBreeze } from './breeze.js';
 import { openFilm, pointsAt } from './film.js';
 import { mostDetail } from './ride.js';
 import { around, fileOf, lay, place, screenSize } from './scene.js';
@@ -8,12 +9,18 @@ import { startCamera } from './way.js';
 
 const ownWay = 0.3; // windows that the visitor scrolls by himself, then the camera goes on alone
 const way = 0.7; // windows that he can scroll in all
-const gone = 0.2; // the share of the film until "About" is away
+const gone = 0.36; // the share of the film until "About" is away. By then the road shows through the mist
 const textSizes = [132, 104, 84, 66]; // on a screen of 1280 x 800, the first one at which the text fits
 const boardWidth = 600;
+const noLamp = { x: 0, y: 0, radius: 1, power: 0 }; // it is morning
 
 const smooth = t => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 const lengthOf = ([x0, y0], [x1, y1]) => Math.hypot(x1 - x0, y1 - y0);
+
+// The only place from which the page opens another program. A test stops the event, otherwise a window would open on its computer.
+function openMail(address) {
+  if (dispatchEvent(new CustomEvent('openmail', { detail: address, cancelable: true }))) location.href = address;
+}
 
 // The message goes to the visitor's own mail program. Without this file the form does the same.
 export function startForm() {
@@ -28,7 +35,7 @@ export function startForm() {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const { subject, body } = Object.fromEntries(new FormData(form));
-    location.href = `${form.action}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    openMail(`${form.action}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
     answer.textContent = 'If nothing opens, copy the address below.';
   });
   field.addEventListener('input', () => {
@@ -70,7 +77,8 @@ export function contactScene(manifest, view, kind, mayMove) {
   stage.prepend(picture);
   section.dataset.scene = moves ? 'ride' : 'still';
 
-  const camera = startCamera(set.count * 0.42, 0);
+  const breeze = moves && startBreeze(stage, picture, { name, set, changed: () => update() }, signal);
+  const camera = startCamera(set.count * 0.42);
   if (!moves) camera.jump(last);
   let film = null;
   let box = { scale: 1, x: 0, y: 0 };
@@ -78,6 +86,7 @@ export function contactScene(manifest, view, kind, mayMove) {
   let waiting = 0;
   let before = 0;
   let drawn = '';
+  let moving = false;
   const update = () => { waiting ||= requestAnimationFrame(draw); };
   const placeNow = () => -section.getBoundingClientRect().top / height;
 
@@ -100,6 +109,7 @@ export function contactScene(manifest, view, kind, mayMove) {
       const sharp = Math.min(devicePixelRatio, mostDetail / box.scale);
       picture.width = Math.round(width * sharp);
       picture.height = Math.round(height * sharp);
+      breeze.measure(width, height, sharp);
     } else {
       Object.assign(picture.style, { width: `${set.width * box.scale}px`, transform: `translate(${box.x}px, ${box.y}px)` });
       picture.style.setProperty('--cut', `${-box.y}px`); // what lies above the window, so that the haze begins at its edge
@@ -134,7 +144,7 @@ export function contactScene(manifest, view, kind, mayMove) {
   function draw(time) {
     waiting = 0;
     const position = placeNow();
-    if (position < -2.5) { film?.rest(); camera.jump(0); return; }
+    if (position < -2.5) { film?.rest(); breeze.hide(); camera.jump(0); return; }
     film ??= openFilm(name, set, kind, signal, update);
     const own = Math.max(0, Math.min(1, position / ownWay)) * last * 0.06;
     const goal = travel.on ? last * Math.min(1, Math.max(0, position / way)) : position >= ownWay ? last : Math.round(own);
@@ -142,9 +152,11 @@ export function contactScene(manifest, view, kind, mayMove) {
     before = going ? time : 0;
     const at = Math.min(last, Math.max(0, camera.at));
     film.want(at, camera.speed);
-    const spot = film.spot(at, Math.abs(camera.speed) / (set.count * 0.5));
+    const spot = film.spot(at, Math.abs(camera.speed) / (set.count * 0.5), goal);
     const still = film.still.share(goal, going, time);
     if (still && still < 1) update();
+    if (still === 1 && breeze.draw(time, { number: goal, still: film.still.picture(goal), box, light: noLamp, pool: noLamp, name: null })) update();
+    else breeze.hide();
     const now = [spot.n, spot.mix, still].join();
     if (spot.n >= 0 && now !== drawn) {
       drawn = now;
@@ -165,6 +177,8 @@ export function contactScene(manifest, view, kind, mayMove) {
     if (lit && !stage.hasAttribute('data-lit')) greet();
     stage.toggleAttribute('data-lit', lit);
     if (going) update();
+    else if (moving) makeRoom(); // somebody can tap the field before the camera has arrived
+    moving = going;
   }
 
   // The screen is switched on, and the invitation is written letter by letter, as the visitor's own words will be.
@@ -193,10 +207,11 @@ export function contactScene(manifest, view, kind, mayMove) {
   let up = 0;
   function makeRoom() {
     let wish = 0;
-    if (form.contains(document.activeElement)) {
+    if (eye && form.contains(document.activeElement)) {
+      const now = -parseFloat(getComputedStyle(stage).translate.split(' ')[1]) || 0; // it may still be on its way up
       const seen = eye.offsetTop + eye.height;
-      const room = form.getBoundingClientRect().top + up - eye.offsetTop - 8;
-      wish = Math.max(0, Math.min(send.getBoundingClientRect().bottom + up + 12 - seen, room));
+      const room = form.getBoundingClientRect().top + now - eye.offsetTop - 8;
+      wish = Math.max(0, Math.min(send.getBoundingClientRect().bottom + now + 12 - seen, room));
     }
     if (Math.abs(wish - up) < 1) return;
     up = wish;

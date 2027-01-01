@@ -1,18 +1,19 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 16.5,
+  "seconds": 17.7,
+  "note": "Recorded with sample data.",
   "cues": [
     {
       "at": 0,
-      "text": "Every event is a ticket, and its picture is the real seating plan"
+      "text": "Every event is a ticket, and its dots are the real seats"
     },
     {
-      "at": 3.1,
-      "text": "A student books a seat, and the ticket is printed"
+      "at": 3.8,
+      "text": "The same dots are the chairs of a hall, where a student takes a seat"
     },
     {
-      "at": 8.8,
-      "text": "At the door the stub is pulled off, and the guest is checked in"
+      "at": 11.5,
+      "text": "The admin checks the ticket in, and the guest sits down"
     }
   ]
 }

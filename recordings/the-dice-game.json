@@ -1,6 +1,6 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 16.1,
+  "seconds": 17.7,
   "cues": [
     {
       "at": 0,
@@ -11,7 +11,7 @@
       "text": "The higher number takes the whole table"
     },
     {
-      "at": 10.9,
+      "at": 11,
       "text": "Or let the button throw"
     }
   ]

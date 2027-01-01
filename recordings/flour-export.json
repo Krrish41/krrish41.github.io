@@ -1,30 +1,38 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 19.8,
+  "seconds": 23.4,
   "cues": [
     {
       "at": 0,
-      "text": "Flour on a table. Wipe it away, and the wheat field shows"
+      "text": "Flour on a table. Half of it wiped away, and the rest falls off by itself"
     },
     {
-      "at": 1.5,
-      "text": "Scrolling blows the flour away and goes on to the mill"
+      "at": 3.8,
+      "text": "From the wheat to the millstone"
     },
     {
-      "at": 5.7,
-      "text": "Six flours, drawn by the graphics chip and lit from the pointer"
+      "at": 5.6,
+      "text": "Six flours, each a heap of single grains"
     },
     {
-      "at": 8,
-      "text": "Type an order, and dust forms the number of sacks"
+      "at": 10.1,
+      "text": "Mix them: the percentages are made of the flour itself"
     },
     {
-      "at": 11.2,
+      "at": 14.5,
+      "text": "The mixture goes into the sack, and dust counts the sacks"
+    },
+    {
+      "at": 16.5,
       "text": "By ship to one of six ports"
     },
     {
-      "at": 16.2,
+      "at": 20.2,
       "text": "And then somebody bakes"
+    },
+    {
+      "at": 22.1,
+      "text": "Back at the table, with fresh flour on it"
     }
   ]
 }

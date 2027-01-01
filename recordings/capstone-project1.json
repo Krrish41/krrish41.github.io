@@ -1,6 +1,6 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 20.8,
+  "seconds": 22.1,
   "cues": [
     {
       "at": 0,
@@ -15,12 +15,16 @@
       "text": "So are the five cans on the fence"
     },
     {
-      "at": 11.4,
+      "at": 11.5,
       "text": "Night falls, and behind the window somebody is still up"
     },
     {
-      "at": 16.7,
+      "at": 16.1,
       "text": "Even the lamp can be switched off, and on again"
+    },
+    {
+      "at": 18.5,
+      "text": "Scroll up, and the day runs backwards"
     }
   ]
 }

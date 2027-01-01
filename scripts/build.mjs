@@ -28,8 +28,15 @@ function video({ id, name, recording }, poster = '') {
       </video>`;
 }
 
+// A browser loads every poster at once. On the home page only the first one is in view, the others wait for recordings.js.
+// The style shows them without JavaScript, see style.css.
+const firstLarge = projects.find(project => project.large);
+const posterOf = (project, onPage) => (onPage || project === firstLarge
+  ? ` poster="/videos/${project.id}.webp"`
+  : ` data-poster="/videos/${project.id}.webp" style="--still: url(/videos/${project.id}.webp)"`);
+
 // The large projects have the whole cue sheet, and each line of it jumps to its moment.
-function recordingBlock(project) {
+function recordingBlock(project, onPage) {
   const { id, name, recording, picture } = project;
   if (picture) return `
     <div class="recording">
@@ -39,7 +46,7 @@ function recordingBlock(project) {
   const cues = recording.cues.map(({ at, text }) => `
       <li><a href="/videos/${id}.mp4#t=${at}" data-at="${at}"><span class="time">${clock(at)}</span> <span>${escape(text)}</span></a></li>`).join('');
   return `
-    <div class="recording">${video(project, ` poster="/videos/${id}.webp"`)}
+    <div class="recording">${video(project, posterOf(project, onPage))}
       <ol class="cues">${cues}
       </ol>
     </div>${noteOf(project)}`;
@@ -70,7 +77,7 @@ function links({ live, code, page, id }, onPage) {
       ${[
     live && link(live, ' class="main"'),
     page && !onPage && link(['How it works', `/projects/${id}/`]),
-    link(['Code', code]),
+    code && link(['Code', code]),
   ].filter(Boolean).join('\n      ')}
     </p>`;
 }
@@ -79,7 +86,7 @@ const large = (project, onPage) => `
 <article class="project" id="${project.id}">
   <div class="panel">
     <${onPage ? 'h1' : 'h3'}>${escape(project.name)}</${onPage ? 'h1' : 'h3'}>
-    <p class="what">${escape(project.what)}</p>${recordingBlock(project)}
+    <p class="what">${escape(project.what)}</p>${recordingBlock(project, onPage)}
     <p class="hard">${escape(project.hard)}</p>
     <p class="built">Built with ${escape(project.built)}.</p>
     ${links(project, onPage)}
@@ -103,11 +110,12 @@ const small = project => `
         ${links(project)}${screen(project) || ''}
       </li>`;
 const layout = await read('content/layout.html');
+const mark = (await read('content/mark.svg')).trim();
 async function page(address, { title, description, main, image = '/images/preview.jpg', first = '' }) {
   const values = { title: escape(title), description: escape(description), main, url: origin + address, image: origin + image, first };
   values.place = address === '/' ? 'home' : 'page';
-  // The home page starts with the name, so it isn't in the header there as well.
-  values.brand = address === '/' ? '<span></span>' : '<a class="name" href="/">Krrish Ranjan</a>';
+  // The home page starts with the name, so the header has only the mark there.
+  values.brand = address === '/' ? `<span>${mark}</span>` : `<a class="name" href="/">${mark}Krrish Ranjan</a>`;
   const html = layout.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     if (!(key in values)) throw new Error(`layout.html asks for an unknown value: ${key}`);
     return values[key];

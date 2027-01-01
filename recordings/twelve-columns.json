@@ -1,22 +1,26 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 21.5,
+  "seconds": 19.7,
   "cues": [
     {
       "at": 0,
       "text": "Pull the wall, and the furniture moves to where Bootstrap puts it"
     },
     {
-      "at": 7.1,
+      "at": 5.2,
       "text": "Each breakpoint has its own places"
     },
     {
-      "at": 10.4,
+      "at": 7.7,
       "text": "Give the table more columns, and it grows"
     },
     {
-      "at": 17.8,
+      "at": 12.3,
       "text": "The markup of the room is ready to copy"
+    },
+    {
+      "at": 14.8,
+      "text": "One click puts everything back"
     }
   ]
 }

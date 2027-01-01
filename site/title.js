@@ -11,8 +11,10 @@ export function startTitle(intro, view, set, changed, signal) {
   let spacing = '0px';
   let sharp = 1;
   let width = 0;
+  let flat = null; // the letters alone, for breeze.js
 
-  const loadSky = n => fetch(`/ride/sky/${view}/${String(n).padStart(4, '0')}.webp`, { signal })
+  // The style has loaded the first one already.
+  const loadSky = n => fetch(`/ride/sky/${view}/${String(n).padStart(4, '0')}.webp`, { signal, cache: n ? 'default' : 'force-cache' })
     .then(answer => (answer.ok ? answer.blob() : Promise.reject(new Error(answer.status))))
     .then(createImageBitmap)
     .then(sky => { skies.set(n, sky); intro.setAttribute('data-drawn', ''); changed(); });
@@ -27,6 +29,7 @@ export function startTitle(intro, view, set, changed, signal) {
     font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
     spacing = style.letterSpacing;
     context.font = font;
+    flat = null;
     lines = [...heading.querySelectorAll('span')].map(span => {
       const box = span.getBoundingClientRect();
       const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = context.measureText('K');
@@ -36,6 +39,19 @@ export function startTitle(intro, view, set, changed, signal) {
 
   return {
     ready: () => skies.size,
+    // The letters and the sky of the first picture. Version changes with them.
+    opening() {
+      if (!skies.has(0) || !layer.width) return null;
+      if (!flat) {
+        const letters = new OffscreenCanvas(layer.width, layer.height);
+        const pen = letters.getContext('2d');
+        pen.scale(sharp, sharp);
+        Object.assign(pen, { font, letterSpacing: spacing, fillStyle: '#fff' });
+        for (const { text, x, y } of lines) pen.fillText(text, x, y);
+        flat = { letters, sky: skies.get(0), version: {} };
+      }
+      return flat;
+    },
     measure(canvas, sharpness) {
       sharp = sharpness;
       width = canvas.width / sharp;

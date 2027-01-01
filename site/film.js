@@ -5,7 +5,8 @@ const patience = 2000; // milliseconds after the first picture: whoever leaves b
 const kinds = { av1: 'av01.0.08M.10', h264: 'avc1.640028' };
 
 // Kind is the answer of kindFor(). Changed() is called when a new picture is there.
-export function openFilm(name, set, kind, signal, changed) {
+// Poster: an <img> with the first picture, which the page shows already.
+export function openFilm(name, set, kind, signal, changed, poster) {
   let begin = 0;
   const arrived = () => {
     if (begin) return;
@@ -18,6 +19,7 @@ export function openFilm(name, set, kind, signal, changed) {
   const last = set.count - 1;
   let shown = -1;
   const film = {
+    patient, // the first view is complete, and there is time for more
     // Where the camera is, as a number of the picture, and how many pictures it passes in a second.
     want: (at, speed) => source.want(at, speed),
     // Gives the memory back while the camera is somewhere else.
@@ -35,9 +37,13 @@ export function openFilm(name, set, kind, signal, changed) {
     },
     // The camera stands between two pictures most of the time. At a slow pace they are faded into each other,
     // at a fast one that would look like two worlds, so the change gets shorter. Haste runs from 0 to 1.
-    spot(at, haste) {
+    // The camera creeps the last bit to its goal, so the fade into that picture ends a little earlier: things near it would be seen twice for a second.
+    // On the quick ride to a link the goal moves and is no whole number.
+    spot(at, haste, goal) {
       const low = Math.min(last, Math.max(0, Math.floor(at)));
-      const share = Math.min(1, Math.max(0, at - low));
+      let share = Math.min(1, Math.max(0, at - low));
+      const left = Math.abs(goal - at);
+      if (left < 0.5 && Number.isInteger(goal)) share = Math.abs((goal > low ? 1 : 0) - Math.max(0, left - 0.2) / 0.6);
       const mix = Math.min(1, Math.max(0, (share - 0.5) / (1 - 0.85 * Math.min(1, haste)) + 0.5));
       if (film.get(low) && film.get(low + 1) && mix > 0.01 && mix < 0.99) return { n: shown = low, mix };
       const n = mix < 0.5 ? low : Math.min(last, low + 1);
@@ -52,34 +58,42 @@ export function openFilm(name, set, kind, signal, changed) {
       context.globalAlpha = 1;
     },
     // Where the camera stands, a single picture with more detail takes the place of the film.
-    still: stillsOf(name, set, signal, changed, patient),
+    still: stillsOf(name, set, signal, changed, poster),
   };
   return film;
 }
 
-function stillsOf(name, set, signal, changed, patient) {
+function stillsOf(name, set, signal, changed, poster) {
   const have = new Map();
+  const fresh = { at: poster ? 0 : -1 }; // until the camera moves, the page looks exactly like the poster
   let since = 0;
   const load = n => {
     if (have.has(n)) return;
     for (const old of have.keys()) if (have.size > 1) { have.get(old)?.close(); have.delete(old); }
     have.set(n, null);
-    fetch(`/ride/${name}/still-${String(n).padStart(4, '0')}.webp`, { signal })
+    // The poster is in the cache of the browser. From there it is unpacked without stopping the page.
+    const address = n === 0 ? poster.decode().then(() => poster.currentSrc) : Promise.resolve(`/ride/${name}/still-${String(n).padStart(4, '0')}.webp`);
+    address.then(file => fetch(file, { signal, cache: n === 0 ? 'force-cache' : 'default' }))
       .then(answer => (answer.ok ? answer.blob() : Promise.reject(new Error(answer.status))))
       .then(file => createImageBitmap(file))
       .then(picture => { if (have.has(n) && !signal.aborted) { have.set(n, picture); changed(); } else picture.close(); })
-      .catch(() => {}); // the film is good enough
+      .catch(() => { if (n === fresh.at) { fresh.at = -1; changed(); } }); // the film is good enough
   };
   signal.addEventListener('abort', () => { for (const picture of have.values()) picture?.close(); have.clear(); });
   return {
     // How much of it is there, from 0 to 1. It is loaded as soon as the camera is on its way to it.
     share(goal, moves, time) {
-      if (!set.stills.includes(goal) || (goal === 0 && !patient())) return 0;
+      if (!set.stills.includes(goal) || (goal === 0 && !poster)) return 0;
       load(goal);
+      if (moves) fresh.at = -1;
       if (moves || !have.get(goal)) { since = 0; return 0; }
-      since ||= time;
+      if (goal === fresh.at) return 1;
+      since ||= time - 4; // more than nothing from the first moment, otherwise nobody would ask for the next one
       return Math.min(1, (time - since) / 250);
     },
+    // At the opening the film waits for it, otherwise the picture would be sharp, then soft, then sharp again.
+    picture: goal => have.get(goal),
+    awaited: goal => goal === fresh.at && !have.get(goal),
     paint(context, n, share, { x, y, scale }) {
       context.globalAlpha = share;
       context.drawImage(have.get(n), x, y, set.width * scale, set.height * scale);

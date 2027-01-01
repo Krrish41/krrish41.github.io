@@ -2,20 +2,21 @@
 
 My portfolio: https://krrish41.github.io/. You ride along a wet road at night, and my projects play on screens beside it. When the sun is up, the road goes on as a road on a map, past the other projects. At its end stands one more screen, and there you can write to me.
 
-![The first view: my name behind the hills, a wet road and the light of a bicycle lamp](docs/home.jpg)
+![The first view: my name in the sky above the hills, a wet road and the light of a bicycle lamp](docs/home.jpg)
 
 ## How it is made
 
 The pages are plain HTML and CSS with a few small scripts, no framework and nothing from other servers.
 
 - **The ride** is a row of pictures, rendered before in Blender. They come as short pieces of video, and the page decodes them itself (WebCodecs), so it can show any picture at any time, also backwards. Browsers without that get every fifth picture as a file. How the road is made stands in [ride/README.md](ride/README.md).
-- **The camera** has its own way of following the scroll bar, which works as always. Near a project it rides up to the screen and stays there, and a little more scrolling lets it go (`site/way.js`). Each recording is a normal `<video>` that is bent onto its screen.
+- **The camera** has its own way of following the scroll bar, which works as always. Nearly half of the way to a project it moves only as far as the visitor scrolls. Then it rides on alone to the screen and stays there, and more scrolling lets it go (`site/way.js`). The way back works the same. Each recording is a normal `<video>` that is bent onto its screen. A click on a screen that is still far away is the quick way there.
 - **The last screen** is a real form, bent in the same way. What you write opens in your mail program, the page sends nothing itself.
 - **The lamp** follows the mouse or the finger. It is drawn over the picture on a canvas and also lights the name in the sky.
+- **Grass and leaves** move where the camera stands: a light wind, and whatever the mouse or a finger touches. A shader (WebGL 2) bends the picture, and a second one from Blender tells it what is loose and what is near (`site/breeze.js`). Without a graphics card the picture stands still.
 - **The map** measures where pictures and texts stand and lays the road between them, so it fits every window. The hills are drawn by `ride/relief.py`.
 - **Without the ride** everything is still there. Visitors who prefer less motion, save data or have a slow connection see one still picture for each project, and a recording starts only when they press play. Without JavaScript, or in a very small window, the page is a simple list with the normal controls of the browser.
 
-A recording is loaded when it comes near and plays only while it is in view.
+A recording is loaded when it comes near and plays by itself, without sound, while it is in view. At most four play at the same time, two on a phone.
 
 ## Run it
 
@@ -49,7 +50,7 @@ A recording shows the real program, either the public page or the same program o
 
 ## Tests
 
-`npm test` checks the links inside the site, the length and size of the recordings, and the pages in a real browser from 360 to 1920 pixels: that the ride catches the visitor at each project and lets him go again, that screen, text and buttons never cover each other, that the road never runs through a text, that the last screen stays above the keyboard of a phone, and that the keyboard reaches everything. GitHub Actions runs it on every push and publishes only if it passes.
+`npm test` checks the links inside the site, the length and size of the recordings, and the pages in a real browser from 360 to 1920 pixels: that the ride catches the visitor at each project and lets him go again, that every recording plays by itself when it comes into view, that screen, text and buttons never cover each other, that the road never runs through a text, that the last screen stays above the keyboard of a phone, and that the keyboard reaches everything. GitHub Actions runs it on every push and publishes only if it passes.
 
 ## License
 

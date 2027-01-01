@@ -1,17 +1,19 @@
 // The ride: scrolling moves along a road, and the recordings play on screens beside it. The pointer steers the lamp.
 // It only rearranges what is on the page already.
+import { startBreeze } from './breeze.js';
 import { openFilm, pointsAt } from './film.js';
 import { startLamp } from './lamp.js';
-import { takeOver } from './recordings.js';
+import { showPoster, takeOver } from './recordings.js';
 import { rehearse } from './rehearse.js';
 import { around, lay, place } from './scene.js';
 import { startTitle } from './title.js';
 import { travel } from './travel.js';
-import { block, catchAt, goalOf, lengthOf, passing, startCamera } from './way.js';
+import { block, catchAt, lengthOf, passing, startCamera, startWay } from './way.js';
 
 const openingShare = 0.4; // of the first way, until the name and the opening are gone
 const hidden = 0.002; // nobody can see that
-export const mostDetail = 1.6; // the single pictures have up to so many points for each point of the film
+const finger = 48; // pixels, the smallest area to tap
+export const mostDetail = 2; // the largest stills have so many points for each point of the film
 
 export function ride(night, manifest, articles, view, kind) {
   const set = manifest.sets[view];
@@ -50,7 +52,14 @@ export function ride(night, manifest, articles, view, kind) {
     video.controls = false;
     video.style.zIndex = articles.length - i; // the nearer screen covers the one behind it
     stage.append(video);
-    return { article, panel: article.querySelector('.panel'), video, home, link, show: takeOver(video) };
+    // The list below says the same to the keyboard and to a screen reader.
+    const far = document.createElement('a');
+    Object.assign(far, { className: 'far', href: link.href, hidden: true, tabIndex: -1 });
+    far.setAttribute('aria-hidden', 'true');
+    far.append(Object.assign(document.createElement('span'), { textContent: article.querySelector('h3').textContent }));
+    for (const [type, on] of [['pointerenter', true], ['pointerleave', false]]) far.addEventListener(type, () => video.toggleAttribute('data-called', on));
+    stage.append(far);
+    return { article, panel: article.querySelector('.panel'), video, home, link, far, show: takeOver(video) };
   });
   const more = document.querySelector('#more');
   const item = document.createElement('li');
@@ -63,8 +72,10 @@ export function ride(night, manifest, articles, view, kind) {
   const leg = stops[1] - stops[0];
   const sign = around(stops.map((n, i) => corners[n][i]));
   const end = lengthOf(stops);
-  const camera = startCamera(leg * 0.45);
-  const film = openFilm(view, set, kind, signal, () => update());
+  const camera = startCamera(leg * 0.45, leg * 0.6);
+  const goalOf = startWay(stops, set.count);
+  const breeze = startBreeze(stage, canvas, { name: view, set, changed: () => update() }, signal);
+  const film = openFilm(view, set, kind, signal, () => update(), poster.querySelector('img'));
   let screen = 0;
   let box = { scale: 1, x: 0, y: 0 };
   function measure() {
@@ -81,8 +92,9 @@ export function ride(night, manifest, articles, view, kind) {
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(screen * sharp);
     title.measure(canvas, sharp);
+    breeze.measure(width, screen, sharp);
     drawn = '';
-    if (first) camera.jump(goalOf(scrollY / screen, stops, set.count));
+    if (first) camera.jump(goalOf(scrollY / screen, 0));
     update();
   }
 
@@ -90,32 +102,56 @@ export function ride(night, manifest, articles, view, kind) {
   let before = 0;
   let drawn = '';
   let current = -2;
+  let posterless = true; // the screens that nobody can see in the first view
   function update() { waiting ||= requestAnimationFrame(draw); }
   const lamp = startLamp(stage, update, signal);
   const title = startTitle(intro, view, set, update, signal);
 
+  // A click on a screen that is still far away is the quick way there. Its area is large enough for a finger.
+  let standing = '';
+  function offerFarScreens(number, goal) {
+    const now = number < 0 ? '' : [number, box.scale, box.x, box.y].join();
+    if (now === standing) return;
+    standing = now;
+    signs.forEach(({ far, video }, i) => {
+      const points = now && goal !== stops[i] && corners[number][i];
+      far.hidden = !points;
+      if (!points) return video.removeAttribute('data-called');
+      const area = around([points]);
+      const [left, top, right, bottom] = [area.left * box.scale + box.x, area.top * box.scale + box.y, area.right * box.scale + box.x, area.bottom * box.scale + box.y];
+      const [width, height] = [Math.max(finger, right - left), Math.max(finger, bottom - top)];
+      Object.assign(far.style, { left: `${(left + right - width) / 2}px`, top: `${(top + bottom - height) / 2}px`, width: `${width}px`, height: `${height}px` });
+    });
+  }
 
   function draw(time) {
     waiting = 0;
     const position = scrollY / screen;
-    const goal = (travel.on ? passing : goalOf)(position, stops, set.count);
+    const goal = travel.on ? passing(position, stops, set.count) : goalOf(position, camera.at);
     const moves = camera.step(goal, before ? (time - before) / 1000 : 1 / 60, travel.on);
     before = moves ? time : 0;
     const at = Math.min(last, Math.max(0, camera.at));
     if (position < end + 2) film.want(at, camera.speed); else film.rest();
+    if (posterless && (at > 0.5 || film.patient())) {
+      posterless = false;
+      for (const { video } of signs) showPoster(video);
+    }
 
     const gone = Math.min(1, at / (stops[0] * openingShare));
-    const spot = film.spot(at, Math.abs(camera.speed) / (leg * 0.5));
-    if (spot.n >= 0 && position < end + 1) {
+    const still = film.still.share(goal, moves, time);
+    const spot = still === 1 ? { n: goal, mix: 0 } : film.spot(at, Math.abs(camera.speed) / (leg * 0.5), goal);
+    if (spot.n >= 0 && position < end + 1 && !film.still.awaited(goal)) {
       const light = lamp.at(Math.min(1, (last - at) / (leg * 0.5))); // it goes out when the morning comes
-      const still = film.still.share(goal, moves, time);
       if (still && still < 1) update();
-      const now = [spot.n, spot.mix, still, gone, light.x, light.y, light.power, title.ready()].join();
+      const pool = lamp.pool(light, stage.clientWidth, box.y + set.height * 0.45 * box.scale);
+      const blows = still === 1 && breeze.draw(time, { number: goal, still: film.still.picture(goal), box, light, pool, name: gone ? null : title.opening() });
+      if (blows) update(); else breeze.hide();
+      const now = blows ? `breeze at ${spot.n}` : [spot.n, spot.mix, still, gone, light.x, light.y, light.power, title.ready()].join();
       if (now !== drawn) {
         drawn = now;
         const sharp = canvas.width / stage.clientWidth;
         context.setTransform(sharp, 0, 0, sharp, 0, 0);
-        film.paint(context, spot, box);
+        if (still < 1) film.paint(context, spot, box);
         if (still) film.still.paint(context, goal, still, box);
         lamp.shine(context, light, stage.clientWidth, box.y + set.height * 0.45 * box.scale);
         if (gone < 1) title.draw(context, { picture: spot.n + Math.round(spot.mix), gone, light, box });
@@ -128,6 +164,7 @@ export function ride(night, manifest, articles, view, kind) {
       }
     }
 
+    offerFarScreens(moves || !stage.dataset.drawn ? -1 : spot.n, goal);
     opening.style.opacity = 1 - gone;
     opening.toggleAttribute('data-far', gone === 1);
     signs.forEach((sign, i) => {
@@ -199,6 +236,7 @@ export function ride(night, manifest, articles, view, kind) {
         video.controls = Boolean(video.querySelector('source'));
         video.removeAttribute('style');
         video.removeAttribute('data-lit');
+        video.removeAttribute('data-called');
         article.removeAttribute('style');
         panel.removeAttribute('style');
         article.removeAttribute('data-far');

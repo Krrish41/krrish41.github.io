@@ -1,13 +1,35 @@
-// The real marketplace on this computer, with a private chain and sample pieces, because a mint on SCAI costs real money.
-// provenance-protocol\scripts\video-stage.mjs starts all of it: chain, sample pieces and website. Start it first.
+// The real marketplace on this computer, with a private chain and copies of the real pieces, because a purchase on SCAI costs real money.
+// Chain, pieces and website have to run on this computer before it starts.
+// The loading between two pages is cut out between record.mjs and encode.mjs, at the times in .frames/provenance-protocol/cuts.json.
+import { writeFile } from 'node:fs/promises';
+
 const SITE = 'http://127.0.0.1:5205';
 let picture; // drawn by the stage
+let began; // when the video starts
+const cuts = [];
+
+/** What happens in `work` is not in the video. */
+async function leaveOut(work) {
+  const from = Date.now();
+  await work();
+  cuts.push([(from - began) / 1000, (Date.now() - began) / 1000]);
+}
+const press = async (page) => { await page.mouse.down(); await page.mouse.up(); };
+
+const isDrawn = page => page.waitForFunction(() => {
+  const canvas = document.querySelector('main canvas');
+  return canvas && getComputedStyle(canvas).opacity === '1';
+}, null, { timeout: 60_000 });
+
+/** The page has glided to this text. */
+const arrival = (page, part) => page.waitForFunction(index => document.querySelectorAll('.part')[index].style.opacity === '1', part);
 
 export default {
   url: 'about:blank', // the page opens in prepare(), when the stand-in for the explorer is in place
   viewport: { width: 1200, height: 750 },
-  note: 'Recorded on my computer with a private chain, a test wallet and sample pieces, because a mint on SCAI Mainnet costs real money.',
-  poster: 1,
+  note: 'Recorded on my computer, with a private chain, a test wallet and copies of the nine real pieces. My own seal and the purchase are samples, and the loading is cut out.',
+  poster: 3.5,
+  quality: { h264: 26, av1: 42 }, // otherwise larger than the 4.0 and 2.5 MB that the site allows
 
   // A wallet for the page that passes everything on to the private chain. It has no key: the chain signs by itself.
   init: () => {
@@ -42,61 +64,85 @@ export default {
     await page.goto(`${SITE}/mint`);
     await page.locator('#mint-name').waitFor(); // the page connects the test wallet by itself
     // Everything is loaded once, so that nothing waits in the picture.
-    await page.goto(`${SITE}/explore`);
-    await page.getByRole('link', { name: 'Interference, Study 1' }).waitFor();
-    await page.waitForTimeout(1500);
-    await page.goto(`${SITE}/token/4`);
+    await page.goto(`${SITE}/token/9`);
     await page.getByRole('button', { name: 'Turn over' }).waitFor();
-    await page.waitForTimeout(2500);
+    await page.goto(`${SITE}/explore`);
+    await page.getByRole('heading', { name: 'Paradox Engine' }).first().waitFor();
+    await isDrawn(page);
+    await page.waitForTimeout(1500);
+    // The seal on the first screen is struck right after this.
+    await page.goto(SITE);
+    await isDrawn(page);
   },
 
   steps: [
     {
-      cue: 'Every piece is a seal. Its 64 teeth are the transaction that made it',
-      async run({ page, moveTo, click, wait }) {
-        await moveTo(210, 250, 700);
-        await moveTo(560, 470, 900);
-        await wait(200);
-        await click(page.getByRole('navigation').getByRole('link', { name: 'Mint', exact: true }), 450);
+      cue: 'Nine NFTs. Each is a seal that shines in the colour of its picture',
+      async run({ moveTo, wait }) {
+        began = Date.now();
+        await wait(1500);
+        await moveTo(330, 190, 800);
+        await wait(600);
       },
     },
     {
-      cue: 'A new one needs a picture, a name and a price',
-      async run({ page, click, point, wait }) {
-        await page.locator('#mint-name').waitFor();
-        await point(page.locator('label', { has: page.locator('input[type=file]') }), 450);
-        await page.getByLabel('Image').setInputFiles({ name: 'night-garden.jpg', mimeType: 'image/jpeg', buffer: picture });
-        await wait(300);
-        await click('#mint-name', 350);
-        await page.keyboard.type('Night Garden', { delay: 20 });
-        await click('#mint-description', 250);
-        await page.keyboard.insertText('Threads that follow the wind.');
+      cue: 'Any picture becomes one at once. Its edge is the SHA-256 of the file',
+      async run({ page, point, moveTo, wait }) {
+        await point(page.locator('label', { has: page.locator('input[type=file]') }).first(), 650);
+        await page.locator('input[type=file]').first().setInputFiles({ name: 'night-garden.jpg', mimeType: 'image/jpeg', buffer: picture });
+        await page.getByText('This one is yours').waitFor();
+        await moveTo(610, 690, 700);
+        await wait(1700);
+      },
+    },
+    {
+      cue: 'Scrolling shows the parts of a seal: the edge, the layers, the back',
+      async run({ page, wait }) {
+        for (const part of [2, 3, 4]) {
+          // The page stays where it is left. From nearly half the way on it goes to the next part by itself.
+          for (let notch = 0; notch < 4; notch++) {
+            await page.mouse.wheel(0, 100);
+            await wait(60);
+          }
+          await arrival(page, part);
+          await wait(part === 4 ? 2100 : 500); // the name on the back can be read
+        }
+      },
+    },
+    {
+      cue: 'The gallery is a room. One click buys the piece in front',
+      async run({ page, point, click, moveTo, wait }) {
+        await point(page.getByRole('navigation').getByRole('link', { name: 'Gallery', exact: true }), 550);
         await wait(150);
-        await click('#mint-price', 250);
-        await page.keyboard.type('0.6', { delay: 60 });
-        await wait(300);
+        await leaveOut(async () => {
+          await press(page);
+          await page.getByText('1 of 9').waitFor();
+          await isDrawn(page);
+          await wait(900); // the drawings below fade
+        });
+        await wait(700);
+        await click(page.getByRole('button', { name: 'Next piece' }), 400);
+        await page.getByText('2 of 9').waitFor();
+        await wait(1000);
+        await click(page.getByRole('button', { name: 'Buy', exact: true }), 400);
+        await page.getByText('Purchase successful!').waitFor();
+        await moveTo(610, 690, 400);
+        await wait(1000);
       },
     },
     {
-      cue: 'The mint cuts its teeth, and it is for sale',
-      async run({ page, click, wait }) {
-        await click(page.getByRole('button', { name: /Mint & List/i }), 400);
-        await page.getByText('Your NFT Is for Sale').waitFor();
-        await wait(2300);
-      },
-    },
-    {
-      cue: 'A second wallet buys it, and the line reaches the new owner',
-      async run({ page, click, scrollTo, wait }) {
-        await fetch(`${SITE}/stage/buy`);
-        await click(page.getByRole('link', { name: 'See its page' }), 400);
-        await page.getByText('Sold for 0.6 SCAI').waitFor();
-        await wait(300);
-        const top = await page.getByText('owned by').evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
-        await scrollTo(top - 470, 1500);
-        await wait(1100);
-        await scrollTo(0, 900);
-        await wait(2100);
+      cue: 'The contract handed over the NFT and the money in one step',
+      async run({ page, point, moveTo, wait }) {
+        await point(page.locator('header').getByRole('link', { name: 'Provenance' }), 600);
+        await wait(150);
+        await leaveOut(async () => {
+          await press(page);
+          await isDrawn(page);
+          await wait(4200); // the edge is struck, and the message of the purchase goes
+        });
+        await moveTo(720, 412, 700); // where the video begins
+        await wait(1300);
+        await writeFile(new URL('../.frames/provenance-protocol/cuts.json', import.meta.url), JSON.stringify(cuts));
       },
     },
   ],

@@ -1,23 +1,27 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 19.4,
-  "note": "Recorded on my computer with a private chain, a test wallet and sample pieces, because a mint on SCAI Mainnet costs real money.",
+  "seconds": 22.8,
+  "note": "Recorded on my computer, with a private chain, a test wallet and copies of the nine real pieces. My own seal and the purchase are samples, and the loading is cut out.",
   "cues": [
     {
       "at": 0,
-      "text": "Every piece is a seal. Its 64 teeth are the transaction that made it"
+      "text": "Nine NFTs. Each is a seal that shines in the colour of its picture"
     },
     {
       "at": 2.9,
-      "text": "A new one needs a picture, a name and a price"
+      "text": "Any picture becomes one at once. Its edge is the SHA-256 of the file"
     },
     {
-      "at": 8.4,
-      "text": "The mint cuts its teeth, and it is for sale"
+      "at": 6.3,
+      "text": "Scrolling shows the parts of a seal: the edge, the layers, the back"
     },
     {
-      "at": 12.4,
-      "text": "A second wallet buys it, and the line reaches the new owner"
+      "at": 13.8,
+      "text": "The gallery is a room. One click buys the piece in front"
+    },
+    {
+      "at": 19.9,
+      "text": "The contract handed over the NFT and the money in one step"
     }
   ]
 }

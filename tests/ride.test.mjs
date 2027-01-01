@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, afterEach, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 
 const port = 5372;
@@ -14,13 +14,27 @@ before(async () => {
   await new Promise(resolve => server.stdout.once('data', resolve));
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge' });
 });
+// Also after a failure, otherwise its page goes on and slows down all tests that follow.
+afterEach(() => Promise.all(browser.contexts().map(context => context.close())));
 after(async () => {
   await browser?.close();
   server?.kill();
 });
 
-async function open(width = 1280, height = 800, prepare = () => {}) {
-  const context = await browser.newContext({ viewport: { width, height } });
+// Nothing that a test does may open a program on this computer. Mail addresses end up in window.sent instead.
+const keepMailInside = context => context.addInitScript(() => {
+  window.sent = [];
+  const keep = (event, address) => { event.preventDefault(); window.sent.push(address); };
+  addEventListener('openmail', event => keep(event, event.detail));
+  addEventListener('click', event => {
+    const link = event.target.closest?.('a[href^="mailto:"]');
+    if (link) keep(event, link.href);
+  }, true);
+});
+
+async function open(width = 1280, height = 800, prepare = () => {}, dots = 1) {
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dots });
+  await keepMailInside(context);
   await context.addInitScript(prepare);
   // On a busy computer the browser takes even localhost for a slow connection, and then the page stays plain.
   await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: undefined }));
@@ -32,11 +46,13 @@ async function open(width = 1280, height = 800, prepare = () => {}) {
   await rideIsThere(page);
   return { page, errors, close: () => context.close() };
 }
+const stopsOf = page => page.evaluate(async () => (await (await fetch('/ride/manifest.json')).json()).stops[innerWidth < innerHeight ? 'tall' : 'wide']);
 // The right picture may still be on its way after a jump.
-const pictureIsThere = (page, stop) => page.waitForFunction(async stop => {
-  const manifest = await (await fetch('/ride/manifest.json')).json();
-  return Number(document.querySelector('.ride-stage').dataset.drawn) === manifest.stops[innerWidth < innerHeight ? 'tall' : 'wide'][stop];
-}, stop);
+// Nothing asynchronous in a condition: waitForFunction takes the promise for a yes and doesn't wait.
+const pictureIsThere = async (page, stop) => {
+  const number = (await stopsOf(page))[stop];
+  await page.waitForFunction(number => Number(document.querySelector('.ride-stage').dataset.drawn) === number, number);
+};
 const rideIsThere = page => page.waitForSelector('.ride-stage');
 const rideTo = (page, stop) => page.evaluate(stop => {
   scrollTo({ top: (stop * 2 + 1.4) * document.querySelector('.ride-stage').clientHeight, behavior: 'instant' });
@@ -67,23 +83,38 @@ test('only the recording of the present stop plays, and only its text can be see
   await close();
 });
 
-test('near a project the camera goes on alone, and a little more scrolling lets it go again', async () => {
+test('nearly half of a way moves only with the visitor, then the camera goes on alone, also on the way back', async () => {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     const { page, errors, close } = await open(width, height);
     const scroll = windows => page.evaluate(windows => scrollTo({ top: windows * document.querySelector('.ride-stage').clientHeight, behavior: 'instant' }), windows);
-    await scroll(0.5);
+    await scroll(0.65);
     await pictureIsThere(page, 0);
     await playsAt(page, 0);
-    const atStop = await page.evaluate(async () => (await (await fetch('/ride/manifest.json')).json()).stops[innerWidth < innerHeight ? 'tall' : 'wide'][0]);
+    const [stop, next] = await stopsOf(page);
+    // Two shares of the way from the first stop to the second. The camera has to come to rest between them.
+    const restsBetween = async (low, high) => {
+      const range = { low: stop + (next - stop) * low, high: stop + (next - stop) * high };
+      const isBetween = ({ low, high }) => {
+        const drawn = Number(document.querySelector('.ride-stage').dataset.drawn);
+        return drawn >= low && drawn <= high;
+      };
+      await page.waitForFunction(isBetween, range);
+      await page.waitForTimeout(900);
+      assert.ok(await page.evaluate(isBetween, range), `${width} px: the camera went on alone`);
+    };
     for (const place of [0.9, 1.5, 1.95]) { // the stop holds the camera, wherever the visitor is in it
       await scroll(place);
       await page.waitForTimeout(400);
       await pictureIsThere(page, 0); // had the camera left, it would not come back by itself
     }
-    await scroll(2.12);
-    await page.waitForFunction(stop => Number(document.querySelector('.ride-stage').dataset.drawn) > stop + 5, atStop);
+    await scroll(2.3);
+    await restsBetween(0.1, 0.3);
     assert.deepEqual(await playing(page), []);
-    await scroll(1.95); // and back
+    await scroll(2.65);
+    await pictureIsThere(page, 1);
+    await scroll(2.4); // and back
+    await restsBetween(0.7, 0.95);
+    await scroll(1.95);
     await pictureIsThere(page, 0);
     await playsAt(page, 0);
     assert.deepEqual(errors, []);
@@ -144,14 +175,86 @@ test('a link to a place on the page is a quick ride there, and the visitor can s
   await close();
 });
 
+test('a click on a screen that is still far away is the way there, also with a finger', async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const { page, errors, close } = await open(width, height);
+    await page.waitForSelector('.far:not([hidden])');
+    const area = await page.locator('.far').first().boundingBox();
+    const screen = await page.locator('.ride-stage video').first().boundingBox();
+    const middle = ({ x, y, width, height }) => [x + width / 2, y + height / 2];
+    assert.ok(area.width >= 44 && area.height >= 44, `${Math.round(area.width)} x ${Math.round(area.height)} px`);
+    for (const i of [0, 1]) assert.ok(Math.abs(middle(area)[i] - middle(screen)[i]) < 3, 'the area does not lie on the screen');
+    await page.mouse.click(...middle(area));
+    await pictureIsThere(page, 0);
+    await playsAt(page, 0);
+    assert.ok(await page.locator('.far').first().isHidden(), 'the camera is there already');
+    assert.deepEqual(errors, []);
+    await close();
+  }
+});
+
+test('the wind and the pointer move the grass, and the post stands still', async t => {
+  // Only with a graphics card, see breeze.js. The browser of the other tests has none.
+  const quick = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', args: process.platform === 'win32' ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : [] });
+  try {
+    const page = await quick.newPage({ viewport: { width: 1920, height: 935 } });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'connection', { value: undefined });
+      const real = WebGL2RenderingContext.prototype.texSubImage2D;
+      WebGL2RenderingContext.prototype.texSubImage2D = function (...all) {
+        window.bent = all.at(-1).reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+        return real.apply(this, all);
+      };
+    });
+    await page.goto(`http://localhost:${port}/`);
+    await rideIsThere(page);
+    if (!await page.locator('.breeze').count()) return t.skip('this computer has no graphics card');
+    await page.waitForSelector('.breeze[data-on]');
+    await page.mouse.move(1500, 300); // away from the grass, and the lamp comes to rest
+    await page.waitForTimeout(2500);
+    const look = (x, y, width, height) => page.screenshot({ clip: { x, y, width, height } });
+    const seen = async () => [await look(500, 650, 400, 200), await look(1092, 530, 10, 120)];
+    const change = (a, b) => page.evaluate(async pictures => {
+      const [a, b] = await Promise.all(pictures.map(async picture => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      }));
+      return a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
+    }, [a.toString('base64'), b.toString('base64')]);
+    const [grass, post] = await seen();
+    await page.waitForTimeout(900);
+    const [grassLater, postLater] = await seen();
+    const [moved, stood] = [await change(grass, grassLater), await change(post, postLater)];
+    assert.ok(moved > 1 && stood < 0.5, `grass ${moved.toFixed(2)}, post ${stood.toFixed(2)}`);
+
+    await page.mouse.move(600, 750);
+    await page.mouse.move(800, 750, { steps: 12 });
+    await page.waitForFunction(() => window.bent > 0.2);
+    const { stops, sets } = await page.evaluate(async () => (await fetch('/ride/manifest.json')).json());
+    for (const stop of [0, 1, 2, 3]) {
+      await rideTo(page, stop); // on the way nothing moves but the camera
+      await page.waitForFunction(() => !document.querySelector('.ride-stage .breeze').hasAttribute('data-on'));
+      await pictureIsThere(page, stop);
+      if (sets.wide.bends.includes(stops.wide[stop])) await page.waitForSelector('.ride-stage .breeze[data-on]'); // without any help from the pointer
+    }
+  } finally {
+    await quick.close();
+  }
+});
+
 test('the message on the last screen goes to the mail program of the visitor, and the address can be copied', async () => {
   const { page, errors, close } = await open(1440, 900);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const client = await page.context().newCDPSession(page);
-  const opened = [];
-  client.on('Page.frameRequestedNavigation', ({ url }) => opened.push(url));
-  await client.send('Page.enable');
+  const opened = () => page.evaluate(() => window.sent);
   await page.evaluate(() => document.querySelector('#contact').scrollIntoView({ behavior: 'instant' }));
+  await page.waitForSelector('.contact [data-lit]');
+  assert.ok(await page.evaluate(() => {
+    const picture = document.querySelector('.contact canvas');
+    const { left, top, right, bottom } = picture.getBoundingClientRect();
+    return getComputedStyle(picture).opacity === '1' && left <= 0 && top <= 0 && right >= document.documentElement.clientWidth && bottom >= innerHeight;
+  }), 'the scene covers the map when its text appears');
   const field = page.getByRole('textbox', { name: 'Your message' });
   await field.click();
   for (const text of ['Hello Krrish', 'We look for a backend engineer & would like to talk. '.repeat(5)]) {
@@ -162,11 +265,11 @@ test('the message on the last screen goes to the mail program of the visitor, an
   }
   assert.equal((await field.inputValue()).length, 200);
   assert.match(await page.getByRole('status').textContent(), /full/);
-  assert.deepEqual(opened, [], 'it must not open before the click');
+  assert.deepEqual(await opened(), [], 'it must not open before the click');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.waitForTimeout(300);
-  assert.equal(opened.length, 1);
-  const mail = new URL(opened[0]);
+  assert.equal((await opened()).length, 1);
+  const mail = new URL((await opened())[0]);
   assert.equal(mail.protocol + mail.pathname, 'mailto:krrish4173@gmail.com');
   assert.equal(mail.searchParams.get('body'), await field.inputValue());
   await page.getByRole('button', { name: 'Copy' }).click();
@@ -175,17 +278,47 @@ test('the message on the last screen goes to the mail program of the visitor, an
   await close();
 });
 
+// "About" grows while the visitor dives through it. If that made the page wider, a phone would zoom out and show an empty strip.
+test('on the way to the last screen the page stays as wide as the phone', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await keepMailInside(context);
+  await context.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: undefined }));
+  const page = await context.newPage();
+  await page.goto(`http://localhost:${port}/`);
+  await rideIsThere(page);
+  const widths = () => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
+  for (const left of [1.2, 0.6, 0.4, 0.2, 0]) {
+    await page.evaluate(left => scrollTo({ top: document.documentElement.scrollHeight - innerHeight * (1 + left), behavior: 'instant' }), left);
+    for (let n = 0; n < 4; n++) {
+      await page.waitForTimeout(150);
+      assert.deepEqual(await widths(), [390, 390], `${left} windows before the end`);
+    }
+  }
+  await page.waitForSelector('.contact [data-lit]');
+  assert.deepEqual(await widths(), [390, 390], 'at the end');
+  await context.close();
+});
+
 test('the keyboard of a phone never covers the last screen', async () => {
   const { page, close } = await open(390, 844, () => {
     const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 844, scale: 1 });
     Object.defineProperty(window, 'visualViewport', { value: view });
   });
   await page.evaluate(() => document.querySelector('#contact').scrollIntoView({ behavior: 'instant' }));
+  // Before the screen is lit nobody can hit the field, and Playwright would scroll up and down in search of it.
+  await page.waitForSelector('.contact[data-scene=still], .contact [data-lit]');
   await page.getByRole('textbox', { name: 'Your message' }).click();
-  for (const height of [500, 340, 250]) {
-    await page.evaluate(height => { visualViewport.height = height; visualViewport.dispatchEvent(new Event('resize')); }, height);
-    await page.waitForTimeout(400);
-    const { top, bottom } = await page.evaluate(() => ({ top: document.querySelector('.contact textarea').getBoundingClientRect().top, bottom: document.querySelector('.contact form button').getBoundingClientRect().bottom }));
+  // It comes up in steps, faster than the scene moves. The field was tapped while the camera was still arriving.
+  for (const heights of [[700, 600, 500], [420, 340], [300, 250]]) {
+    for (const height of heights) {
+      await page.evaluate(height => { visualViewport.height = height; visualViewport.dispatchEvent(new Event('resize')); }, height);
+      await page.waitForTimeout(60);
+    }
+    const height = heights.at(-1);
+    const seen = () => page.evaluate(() => ({ top: document.querySelector('.contact textarea').getBoundingClientRect().top, bottom: document.querySelector('.contact form button').getBoundingClientRect().bottom }));
+    await page.waitForFunction(() => document.querySelector('.contact[data-scene=still], .contact [data-lit]') && !document.querySelector('.contact > div').getAnimations().length);
+    await page.waitForTimeout(700);
+    const { top, bottom } = await seen();
     assert.ok(top >= 0 && bottom <= height, `${height} px are free, the screen reaches from ${Math.round(top)} to ${Math.round(bottom)}`);
   }
   await close();
@@ -244,22 +377,29 @@ test('the name can be read in the sky in every window, also the hook of the j', 
   }
 });
 
+// What the visitor sees, no matter which canvas it comes from.
+async function lightAt(page, x, y) {
+  const { width, height } = page.viewportSize();
+  const picture = (await page.screenshot({ clip: { x: width * x, y: height * y, width: 60, height: 40 } })).toString('base64');
+  return page.evaluate(async picture => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    return data.reduce((sum, value) => sum + value, 0) / data.length;
+  }, picture);
+}
+
 test('the lamp follows the pointer, and lamp and name are gone at the first stop', async () => {
   const { page, errors, close } = await open(1440, 900);
   await page.waitForSelector('.intro[data-drawn]', { state: 'attached' });
   assert.ok(await page.getByRole('heading', { level: 1, name: 'Krrish Ranjan' }).isVisible());
-  // How bright the ground is at a place that is a share of the window away from the left and the top.
-  const light = (x, y) => page.evaluate(([x, y]) => {
-    const canvas = document.querySelector('.ride-stage canvas');
-    const { data } = canvas.getContext('2d').getImageData(canvas.width * x, canvas.height * y, 60, 40);
-    return data.reduce((sum, value) => sum + value, 0) / data.length;
-  }, [x, y]);
   await page.mouse.move(1300, 600);
   await page.waitForTimeout(1500);
-  const away = await light(0.45, 0.65);
+  const away = await lightAt(page, 0.45, 0.65);
   await page.mouse.move(670, 600);
   await page.waitForTimeout(1500);
-  assert.ok(await light(0.45, 0.65) > away * 1.1, 'the lamp does not light the ground');
+  assert.ok(await lightAt(page, 0.45, 0.65) > away * 1.1, 'the lamp does not light the ground');
   await rideTo(page, 0);
   await playsAt(page, 0);
   assert.equal(await page.locator('.opening').evaluate(element => getComputedStyle(element).opacity), '0');
@@ -319,7 +459,7 @@ test('the list of stops, the cue sheet and pause work with the keyboard', async 
   await page.locator('#chameleonshell .links a').last().focus();
   await page.keyboard.press('Tab');
   await playsAt(page, 3);
-  assert.ok(await page.evaluate(() => document.activeElement.closest('#bds-vault') !== null));
+  assert.ok(await page.evaluate(() => document.activeElement.closest('#section-ranking') !== null));
   await close();
 });
 
@@ -354,22 +494,36 @@ test('a video that reports its start late does not stop the one at the next stop
   await context.close();
 });
 
+test('nothing jumps while the first view loads', async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const { page, close } = await open(width, height, () => {
+      window.jumps = [];
+      new PerformanceObserver(list => {
+        for (const { value, sources } of list.getEntries()) window.jumps.push(`${value.toFixed(3)} ${sources.map(({ node }) => node?.id || node?.className || node?.nodeName)}`);
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await page.waitForTimeout(1500);
+    assert.deepEqual(await page.evaluate(() => window.jumps), [], `${width} x ${height}`);
+    await close();
+  }
+});
+
 test('little is loaded before the first scroll', async () => {
-  for (const [width, height, limit] of [[1280, 800, 1500], [360, 740, 1000]]) {
-    const { page, close } = await open(width, height);
+  for (const [width, height, limit, dots] of [[1280, 800, 1500, 1], [1920, 935, 1500, 2], [360, 740, 1000, 1]]) {
+    const { page, close } = await open(width, height, undefined, dots);
     await page.waitForLoadState('networkidle');
     const { all, videos, names } = await page.evaluate(() => {
       // Two seconds after the first pictures the page loads more of the film. A slow computer is still not ready then.
       const everything = performance.getEntriesByType('resource');
       const begin = everything.find(({ name }) => name.endsWith('-00.film')).responseEnd;
-      const files = everything.filter(({ startTime }) => startTime < begin + 1900);
+      const files = everything.filter(({ startTime, transferSize }) => startTime < begin + 1900 && transferSize > 0); // zero: it came out of the cache
       return {
         all: files.reduce((sum, file) => sum + file.encodedBodySize, 0) / 1024,
         videos: files.filter(({ name }) => /\.(mp4|webm)$/.test(name)).length,
         names: files.map(({ name, startTime }) => `${name.split('/').slice(3).join('/')} at ${Math.round(startTime)}`).join(', '),
       };
     });
-    assert.ok(all <= limit, `${Math.round(all)} kB at ${width} px: ${names}`);
+    assert.ok(all <= limit, `${Math.round(all)} kB at ${width} px and ${dots} dots per pixel: ${names}`);
     assert.equal(videos, 0);
     await close();
   }
@@ -388,8 +542,8 @@ test('a slow connection and little memory get one still picture for each project
   }
 });
 
-test('nobody who saves data or has a slow connection gets a video without asking', async () => {
-  for (const value of [{ effectiveType: '3g' }, { effectiveType: '4g', saveData: true }]) {
+test('nobody who saves data or has a very slow connection gets a video without asking', async () => {
+  for (const value of [{ effectiveType: '2g' }, { effectiveType: '4g', saveData: true }]) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await context.addInitScript(value => Object.defineProperty(navigator, 'connection', { value }), value);
     const page = await context.newPage();

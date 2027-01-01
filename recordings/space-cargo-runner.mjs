@@ -1,5 +1,5 @@
 // The game on this computer, with a local server and sample pilots, because the live leaderboard is not for test runs.
-// space-cargo-runner\scripts\video-stage.mjs starts all of it and puts the sample pilots into a local database.
+// Game, server and a local database with the sample pilots have to run before it starts.
 /** Nobody's wallet: an address that was made up for the sample pilot. The page only reads it. */
 const WALLET = '0x5CA1ab1E5CA1ab1E5CA1ab1E5CA1ab1E5CA1ab1E';
 

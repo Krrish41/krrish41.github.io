@@ -1,26 +1,22 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 21.1,
+  "seconds": 15.6,
   "cues": [
     {
       "at": 0,
       "text": "Each sheet is a section. The closer to the question, the higher it rises"
     },
     {
-      "at": 3.6,
+      "at": 4.2,
       "text": "Another question, in own words"
     },
     {
-      "at": 8.5,
+      "at": 8,
       "text": "A language model in the browser compares the meaning. Nothing is uploaded"
     },
     {
-      "at": 13.1,
-      "text": "Pointing at a sheet tells its section, its place and its similarity"
-    },
-    {
-      "at": 15.9,
-      "text": "A click takes the sheet out, and the whole section can be read"
+      "at": 11.7,
+      "text": "A click takes the best sheet out, and the whole section can be read"
     }
   ]
 }

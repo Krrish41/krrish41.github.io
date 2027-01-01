@@ -5,7 +5,7 @@
 
 <h2>What I chose</h2>
 <p>Phaser draws the game and React draws the menus and the bars at the top. If React followed every frame, it would have work 60 times a second. A small Zustand store lies between them, and the game writes to it at most ten times a second.</p>
-<p>The server is on a free plan and falls asleep when nobody plays. It needs about a minute to wake up, and nobody waits a minute for an arcade game. The browser therefore keeps ten numbered tickets with seeds. You can start at once, and finished runs wait in the browser until the server answers. A run that is sent twice counts once.</p>
+<p>The server is on a free plan and falls asleep when nobody plays. The first answer after that took between 2.2 and 4.8 seconds in five tries, and nobody wants to wait that long for an arcade game. The browser therefore keeps ten numbered tickets with seeds. You can start at once, and finished runs wait in the browser until the server answers. A run that is sent twice counts once.</p>
 
 <h2>What broke</h2>
 <p>I have no iPhone, so I let the browser tests run in WebKit, the engine of Safari, as well. The first runs there and in Firefox led to nine fixes. Sound could stay silent, an iPad was sent to a browser extension that it can't install, and a pause could end by itself. The tests now run in Chrome and WebKit before each release, and a failing test stops it.</p>

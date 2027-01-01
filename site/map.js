@@ -117,7 +117,7 @@ function showOneAtATime(section) {
     items.forEach(({ item }, i) => item.toggleAttribute('data-active', Boolean(shows) && i === active));
     shows?.forEach((show, i) => show(inView && i === active));
   };
-  new IntersectionObserver(([{ isIntersecting }]) => { inView = isIntersecting; update(); }, { rootMargin: '-35% 0px' }).observe(section.querySelector('ul'));
+  new IntersectionObserver(([{ isIntersecting }]) => { inView = isIntersecting; update(); }, { rootMargin: '-20% 0px' }).observe(section.querySelector('ul'));
   const choose = i => { active = i; update(); };
   let chosenAt = null; // where the page stood when the visitor chose
   const chooseByHand = i => { chosenAt = scrollY; choose(i); };

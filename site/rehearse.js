@@ -20,7 +20,11 @@ export async function rehearse(sections, signal) {
     copy.toggleAttribute('data-near', true);
     copy.querySelectorAll('video, .play').forEach(part => part.remove());
     copy.querySelectorAll('img').forEach(picture => { picture.src = dot; picture.loading = 'eager'; });
-    copy.querySelectorAll('.rider').forEach(rider => { rider.hidden = false; rider.style.transform = 'translate(200px, 200px) rotate(0.3rad)'; });
+    copy.querySelectorAll('.rider').forEach(rider => {
+      rider.hidden = false;
+      rider.style.transform = 'translate(200px, 200px) rotate(0.3rad)';
+      rider.style.setProperty('--lamp', 0.95); // as on the map. A lamp at full strength is drawn in another way and would prepare nothing
+    });
     copy.querySelectorAll('[id]').forEach(part => part.removeAttribute('id'));
     box.replaceChildren(copy);
     // Letters are drawn in one way on a ground of their own and in another one above a moving picture.

@@ -1,4 +1,5 @@
 // The lamp of the bicycle. It follows the mouse or the finger, a little late, because it has weight.
+const flat = 0.5; // the pool of light seen from the saddle
 const haste = 9; // in a second. Counted in time, because one screen shows 60 pictures a second and another one 360
 
 export function startLamp(stage, changed, signal) {
@@ -40,17 +41,21 @@ export function startLamp(stage, changed, signal) {
     },
     // A flat pool of light on the ground. It makes bright things brighter and leaves black as it is,
     // so only what is really there comes out of the dark. The sky stays dark, and a lamp held up shines far ahead.
-    shine(context, { x, y, power }, width, horizon) {
-      if (power <= 0) return;
+    pool({ x, y }, width, horizon) {
       const radius = Math.max(width * 0.3, 260);
-      const flat = 0.5;
+      return { x, y: Math.max(y, horizon + radius * flat * 0.72), radius };
+    },
+    shine(context, light, width, horizon) {
+      const { power } = light;
+      if (power <= 0) return;
+      const { x, y, radius } = this.pool(light, width, horizon);
       const beam = context.createRadialGradient(0, 0, 0, 0, 0, radius);
       beam.addColorStop(0, `rgb(255 240 214 / ${0.95 * power})`);
       beam.addColorStop(0.35, `rgb(255 236 204 / ${0.6 * power})`);
       beam.addColorStop(0.7, `rgb(255 232 196 / ${0.16 * power})`);
       beam.addColorStop(1, 'rgb(255 232 196 / 0)');
       context.save();
-      context.translate(x, Math.max(y, horizon + radius * flat * 0.72));
+      context.translate(x, y);
       context.scale(1, flat);
       context.globalCompositeOperation = 'overlay';
       context.fillStyle = beam;

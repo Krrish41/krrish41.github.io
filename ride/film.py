@@ -11,10 +11,10 @@ import subprocess
 import tempfile
 
 PIECE = 12
-# The same colors as the pictures: sRGB in, sRGB out. AV1 has 10 bits, so that the dark sky shows no bands.
+# The same colors as the pictures: sRGB in, sRGB out. AV1 has 10 bits, so that the dark sky shows no bands, and its variance boost keeps the grain of the dark asphalt.
 COLORS = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv"]
 KINDS = {
-    "av1": ["-pix_fmt", "yuv420p10le", "-c:v", "libsvtav1", "-preset", "4", "-g", str(PIECE), "-svtav1-params", "scd=0:enable-overlays=0", "-f", "ivf"],
+    "av1": ["-pix_fmt", "yuv420p10le", "-c:v", "libsvtav1", "-preset", "4", "-g", str(PIECE), "-svtav1-params", "scd=0:enable-overlays=0:tune=0:enable-variance-boost=1", "-f", "ivf"],
     "h264": ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "slower", "-g", str(PIECE), "-keyint_min", str(PIECE), "-sc_threshold", "0", "-bf", "0",
              "-x264-params", "aud=1:repeat-headers=1", "-f", "h264"],
 }

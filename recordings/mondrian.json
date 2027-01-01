@@ -1,22 +1,22 @@
 {
   "recorded": "2027-01-01",
-  "seconds": 17.4,
+  "seconds": 16.5,
   "cues": [
     {
       "at": 0,
-      "text": "Mondrian's Composition No. III from 1929 paints itself"
-    },
-    {
-      "at": 3.2,
       "text": "The black lines give way like rubber bands"
     },
     {
-      "at": 8.4,
+      "at": 5.5,
       "text": "A click paints an area over"
     },
     {
-      "at": 10.9,
+      "at": 8,
       "text": "New composition: another picture after the same rules"
+    },
+    {
+      "at": 12,
+      "text": "And back to Mondrian's Composition No. III from 1929"
     }
   ]
 }
