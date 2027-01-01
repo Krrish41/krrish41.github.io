@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { moved } from '../content/moved.mjs';
 import { projects } from '../content/projects.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -150,15 +151,47 @@ ${await read(`content/${project.id}.html`)}
 </div>`,
   });
 }
+// The addresses behind a folder, such as /CampusConnect/events, end at the page for missing ones. It knows the folders, too.
+const newPlaces = JSON.stringify(Object.fromEntries(moved.map(({ folder, to }) => [folder.toLowerCase(), to])));
 await page('/404.html', {
   title: 'Page not found, Krrish Ranjan',
   description: 'There is no page at this address.',
+  first: `
+<script>
+{
+  const [, folder, ...rest] = location.pathname.split('/');
+  const to = new Map(Object.entries(${newPlaces})).get(folder.toLowerCase());
+  if (to) location.replace(to + rest.join('/') + location.search + location.hash);
+}
+</script>`,
   main: `
 <div class="missing">
   <h1>There is no page at this address</h1>
   <p>The projects are listed on the <a href="/">home page</a>.</p>
 </div>`,
 });
+
+for (const { folder, name, to } of moved) {
+  await mkdir(path.join(dist, folder), { recursive: true });
+  await writeFile(path.join(dist, folder, 'index.html'), `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name} has moved</title>
+<meta name="description" content="The new address of ${name} is ${to}">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="${to}">
+<script>location.replace('${to}' + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=${to}">
+</head>
+<body>
+<h1>${name} has moved</h1>
+<p><a href="${to}">${to}</a></p>
+</body>
+</html>
+`);
+}
 
 const addresses = ['/', ...projects.filter(({ page }) => page).map(({ id }) => `/projects/${id}/`)];
 await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>

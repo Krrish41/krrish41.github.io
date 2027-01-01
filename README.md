@@ -29,7 +29,7 @@ The site is then at http://localhost:5370/.
 
 ## Change something
 
-The projects are in `content/projects.mjs`, the longer reports in the HTML files beside it. `npm run build` puts everything into `dist/`. After a change of the first view, `node scripts/pictures.mjs` makes the pictures for shared links again.
+The projects are in `content/projects.mjs`, the longer reports in the HTML files beside it. `content/moved.mjs` lists the sites that no longer live on GitHub Pages, and their old addresses lead to the new ones. `npm run build` puts everything into `dist/`. After a change of the first view, `node scripts/pictures.mjs` makes the pictures for shared links again.
 
 ## Record a project
 

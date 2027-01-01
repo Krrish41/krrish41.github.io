@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { moved } from '../content/moved.mjs';
 import { projects } from '../content/projects.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -29,6 +30,25 @@ test('each page has its own title, a description and one main heading', () => {
     assert.equal(html.match(/<h1/g).length, 1, file);
     assert.doesNotMatch(html, /\{\{|undefined|\[need:/, file);
   }
+});
+
+// Runs the script of a page as if the browser stood at this address, and answers where it goes.
+const leadsTo = (file, address) => {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(pages.find(page => page.file === path.normalize(file)).html)[1];
+  const { pathname, search, hash } = new URL(address, 'https://krrish41.github.io');
+  let target = null;
+  new Function('location', script)({ pathname, search, hash, replace: to => { target = to; } });
+  return target;
+};
+
+test('the old addresses of sites that have moved lead to the new ones, with everything behind them', () => {
+  for (const { folder, to } of moved) {
+    const { html } = pages.find(page => page.file === path.join(folder, 'index.html'));
+    for (const part of [`content="0; url=${to}"`, `rel="canonical" href="${to}"`, `<a href="${to}">`, 'content="noindex"']) assert.ok(html.includes(part), `${folder}: ${part}`);
+    assert.equal(leadsTo(`${folder}/index.html`, `/${folder}/?a=1#b`), `${to}?a=1#b`);
+    assert.equal(leadsTo('404.html', `/${folder}/rooms/2?a=1#b`), `${to}rooms/2?a=1#b`);
+  }
+  for (const other of ['/', '/nothing/here', '/constructor/x', '/projects/old/']) assert.equal(leadsTo('404.html', other), null, other);
 });
 
 test('nothing private is on the pages', () => {
