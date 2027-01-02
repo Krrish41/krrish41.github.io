@@ -20,6 +20,8 @@ export async function rehearse(sections, signal) {
     copy.toggleAttribute('data-near', true);
     copy.querySelectorAll('video, .play').forEach(part => part.remove());
     copy.querySelectorAll('img').forEach(picture => { picture.src = dot; picture.loading = 'eager'; });
+    // A long paragraph can be larger than the name in the sky. The browser would take it for the largest thing of the first view, and the page for slow.
+    copy.querySelectorAll('p:not(.links)').forEach(text => { if (text.textContent.length > 80) text.textContent = text.textContent.slice(0, 80); });
     copy.querySelectorAll('.rider').forEach(rider => {
       rider.hidden = false;
       rider.style.transform = 'translate(200px, 200px) rotate(0.3rad)';

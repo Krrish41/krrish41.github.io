@@ -501,9 +501,19 @@ test('nothing jumps while the first view loads', async () => {
       new PerformanceObserver(list => {
         for (const { value, sources } of list.getEntries()) window.jumps.push(`${value.toFixed(3)} ${sources.map(({ node }) => node?.id || node?.className || node?.nodeName)}`);
       }).observe({ type: 'layout-shift', buffered: true });
+      new PerformanceObserver(list => {
+        const { element } = list.getEntries().at(-1);
+        window.largest = element?.closest('.intro') ? 'first view' : element?.outerHTML.slice(0, 80) ?? 'something that is gone';
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new MutationObserver(() => { // the copy of the map, see rehearse.js
+        if (document.querySelector('.rehearsal')) window.rehearsal = 'now';
+        else if (window.rehearsal) window.rehearsal = 'over';
+      }).observe(document, { childList: true, subtree: true });
     });
-    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => window.rehearsal === 'over');
+    await page.waitForTimeout(300);
     assert.deepEqual(await page.evaluate(() => window.jumps), [], `${width} x ${height}`);
+    assert.equal(await page.evaluate(() => window.largest), 'first view', `the largest thing, ${width} x ${height}`);
     await close();
   }
 });
