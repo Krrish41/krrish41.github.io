@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 16.5,
+  "recorded": "2027-01-02",
+  "seconds": 16.4,
   "cues": [
     {
       "at": 0,
@@ -11,7 +11,7 @@
       "text": "A beat paints the floor"
     },
     {
-      "at": 11.4,
+      "at": 11.3,
       "text": "The letters find their way back, and the floor can be swept"
     }
   ]

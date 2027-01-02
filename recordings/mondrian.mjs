@@ -21,7 +21,7 @@ export default {
   url: 'https://krrish41.github.io/Mondrian-Project/',
   viewport: { width: 1120, height: 700 },
   poster: 1.55, // the line is bent
-  quality: { h264: 27, av1: 41, still: 50 }, // the brush strokes make large files
+  quality: { h264: 29, av1: 43, still: 50 }, // the brush strokes make large files
 
   async prepare({ page, moveTo, wait }) {
     await page.locator('.drawn').waitFor();

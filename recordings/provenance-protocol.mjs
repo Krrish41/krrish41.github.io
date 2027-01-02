@@ -29,7 +29,7 @@ export default {
   url: 'about:blank', // the page opens in prepare(), when the stand-in for the explorer is in place
   viewport: { width: 1200, height: 750 },
   poster: 3.5,
-  quality: { h264: 26, av1: 42 }, // otherwise larger than the 4.0 and 2.5 MB that the site allows
+  quality: { h264: 28, av1: 44 }, // otherwise larger than the 4.0 and 2.5 MB that the site allows
 
   // A wallet for the page that passes everything on to the private chain. It has no key: the chain signs by itself.
   init: () => {

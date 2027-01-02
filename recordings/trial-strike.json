@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 19.5,
+  "recorded": "2027-01-02",
+  "seconds": 21.9,
   "note": "Recorded with the live prices of Binance's test exchange and with play money. The pressed order is matched in the browser. The order further down was really sent to the test exchange by the Python tool.",
   "cues": [
     {
@@ -8,15 +8,19 @@
       "text": "One coin and one number: the live price of Binance's test exchange"
     },
     {
-      "at": 2.2,
+      "at": 1.6,
+      "text": "The wave below is the live order book, and its edge follows the pointer"
+    },
+    {
+      "at": 4.6,
       "text": "One press, and a play-money order is matched with the best live offer"
     },
     {
-      "at": 7.2,
+      "at": 9.7,
       "text": "Closing it shows the result"
     },
     {
-      "at": 11.3,
+      "at": 13.8,
       "text": "Further down: an order that the Python tool really sent to the test exchange"
     }
   ]

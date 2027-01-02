@@ -1,21 +1,21 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 22.3,
+  "recorded": "2027-01-02",
+  "seconds": 21.6,
   "cues": [
     {
       "at": 0,
       "text": "Drops run down the glass and around the number. Wipe to see through"
     },
     {
-      "at": 3.7,
+      "at": 3.6,
       "text": "Snow settles on the digits"
     },
     {
-      "at": 9.4,
+      "at": 9.2,
       "text": "The search forgives typing mistakes"
     },
     {
-      "at": 16.1,
+      "at": 15.5,
       "text": "Play the next 24 hours: sun, moon and clouds move as they do there"
     }
   ]

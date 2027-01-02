@@ -29,7 +29,15 @@ export default {
     {
       cue: 'One coin and one number: the live price of Binance\'s test exchange',
       async run({ wait }) {
-        await wait(2200);
+        await wait(1600);
+      },
+    },
+    {
+      cue: 'The wave below is the live order book, and its edge follows the pointer',
+      async run({ moveTo, wait }) {
+        await moveTo(1150, 800, 700);
+        await moveTo(360, 690, 2000);
+        await wait(300);
       },
     },
     {

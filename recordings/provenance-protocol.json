@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 22.8,
+  "recorded": "2027-01-02",
+  "seconds": 22.6,
   "cues": [
     {
       "at": 0,
@@ -11,15 +11,15 @@
       "text": "Any picture becomes one at once. Its edge is the SHA-256 of the file"
     },
     {
-      "at": 6.3,
+      "at": 6.2,
       "text": "Scrolling shows the parts of a seal: the edge, the layers, the back"
     },
     {
-      "at": 13.8,
+      "at": 13.7,
       "text": "The gallery is a room. One click buys the piece in front"
     },
     {
-      "at": 19.9,
+      "at": 19.7,
       "text": "The contract handed over the NFT and the money in one step"
     }
   ]

@@ -113,7 +113,7 @@ try {
     await page.screencast.start({
       size: { width: Math.round(width * scale), height: Math.round(height * scale) },
       quality: 95,
-      fps: 30,
+      fps: 60,
       onFrame({ data, timestamp }) {
         const file = `${String(frames.length).padStart(5, '0')}.jpg`;
         frames.push({ file, timestamp });

@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 22.1,
+  "recorded": "2027-01-02",
+  "seconds": 22,
   "cues": [
     {
       "at": 0,
@@ -15,15 +15,15 @@
       "text": "Finished missions have opened other snakes and floors"
     },
     {
-      "at": 8.9,
+      "at": 8.8,
       "text": "The scissors cut off the tail, and that is the mission"
     },
     {
-      "at": 12.8,
+      "at": 12.7,
       "text": "The third lamp is on, a wave of light runs out, and the floor turns to copper"
     },
     {
-      "at": 15.3,
+      "at": 15.2,
       "text": "Every opened snake and floor stays, one click changes them"
     }
   ]

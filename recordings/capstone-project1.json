@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 22.9,
+  "recorded": "2027-01-02",
+  "seconds": 22.8,
   "cues": [
     {
       "at": 0,
@@ -15,23 +15,23 @@
       "text": "So are the five cans on the fence"
     },
     {
-      "at": 10,
+      "at": 9.9,
       "text": "Night falls, and behind the window somebody is still up"
     },
     {
-      "at": 13.7,
+      "at": 13.6,
       "text": "The logs are targets, and a CSS counter counts the hits"
     },
     {
-      "at": 15.8,
+      "at": 15.7,
       "text": "A click on the coffee, and he takes a sip"
     },
     {
-      "at": 18,
+      "at": 17.9,
       "text": "The screens can show a game instead of code"
     },
     {
-      "at": 20,
+      "at": 19.9,
       "text": "Scroll up, and the day runs backwards"
     }
   ]

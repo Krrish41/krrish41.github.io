@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 17.2,
+  "recorded": "2027-01-02",
+  "seconds": 15.4,
   "cues": [
     {
       "at": 0,
@@ -11,11 +11,11 @@
       "text": "An intruder looks around, and the skin takes the command"
     },
     {
-      "at": 6.7,
+      "at": 6.2,
       "text": "Without the skin: what the engine wrote down"
     },
     {
-      "at": 11.6,
+      "at": 10.2,
       "text": "The attempt to read the password hashes is recognised and becomes a firewall rule"
     }
   ]

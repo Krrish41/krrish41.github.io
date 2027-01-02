@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 19.7,
+  "recorded": "2027-01-02",
+  "seconds": 19.6,
   "cues": [
     {
       "at": 0,
@@ -19,7 +19,7 @@
       "text": "The markup of the room is ready to copy"
     },
     {
-      "at": 14.7,
+      "at": 14.6,
       "text": "One click puts everything back"
     }
   ]

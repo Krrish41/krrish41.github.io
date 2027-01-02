@@ -1,6 +1,6 @@
 {
-  "recorded": "2027-01-01",
-  "seconds": 24,
+  "recorded": "2027-01-02",
+  "seconds": 23.8,
   "note": "The days and ticks shown are made up.",
   "cues": [
     {
@@ -12,11 +12,11 @@
       "text": "Three hints, one after the other"
     },
     {
-      "at": 5.2,
+      "at": 5.1,
       "text": "Solved, and the ring closes"
     },
     {
-      "at": 8.5,
+      "at": 8.4,
       "text": "Progress shows what you solved alone and what with hints"
     },
     {
@@ -24,11 +24,11 @@
       "text": "A solved problem opens its solution, step by step"
     },
     {
-      "at": 17.3,
+      "at": 17.1,
       "text": "Below it stands the Java, explained"
     },
     {
-      "at": 19.8,
+      "at": 19.6,
       "text": "A tick can be taken back"
     }
   ]

@@ -7,6 +7,7 @@ const mail = {
   email_text: '',
 };
 let chosen;
+const lines = '#written:not(.is-example) #lines li'; // until the answer is there, an example hangs there
 
 const top = (page, selector) => page.evaluate(
   selector => document.querySelector(selector).getBoundingClientRect().top + scrollY,
@@ -20,7 +21,7 @@ export default {
   note: 'Recorded on the live page. The five lines are a real answer of the model, only the wait for it is cut to half a second.',
 
   async prepare({ page, wait }) {
-    await page.locator('#writer:not([hidden])').waitFor({ state: 'attached' });
+    await page.locator('#write-form:not([hidden])').waitFor({ state: 'attached' });
     await page.fill('[name=product]', mail.product);
     await page.fill('[name=audience]', mail.audience);
 
@@ -69,14 +70,14 @@ export default {
       async run({ page, click, scrollTo, wait }) {
         await scrollTo(await top(page, '#write h2') - 60, 1000);
         await click('#write-button', 600);
-        await page.locator('#lines li').nth(4).waitFor();
+        await page.locator(lines).nth(4).waitFor();
         await wait(1900);
       },
     },
     {
       cue: 'The light line holds and flies into the inbox',
       async run({ page, click, wait }) {
-        await click(page.locator('#lines li').nth(chosen).getByRole('button', { name: 'Weigh it' }), 600);
+        await click(page.locator(lines).nth(chosen).getByRole('button', { name: 'Weigh it' }), 600);
         await wait(2300);
         await click('#send', 600);
         await wait(3700);

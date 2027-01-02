@@ -1,7 +1,7 @@
 // Turns the frames of a recording into MP4, WebM and a still picture in site/videos.
 // node scripts/encode.mjs <name> ...
 // .frames/<name>-sheet.jpg shows one picture per second, to look for anything that should not be in the video.
-// Needs ffmpeg, on the path or in the variable FFMPEG.
+// Needs ffmpeg, on the path or in the variable FFMPEG. SMALLER=2 makes the files smaller, by two steps of quality.
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,6 +12,9 @@ const ffmpeg = (...args) => run(process.env.FFMPEG ?? 'ffmpeg', ['-y', '-v', 'er
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'site', 'videos');
 const names = process.argv.slice(2);
+const less = Number(process.env.SMALLER ?? 0);
+// The numbers in the recipes are for 30 pictures a second. With 60 each one is there half as long. H.264 takes that into account itself, AV1 does not.
+const shorter = 6;
 if (!names.length) {
   console.error('usage: node scripts/encode.mjs <name> ...');
   process.exit(2);
@@ -25,12 +28,12 @@ for (const name of names) {
   // Width: 1120 instead of 1280, for a picture so restless that it gets too large otherwise. It has to stay 16:10.
   const { h264 = 25, av1 = 38, still: stillQuality = 80, width = 1280 } = recording.quality ?? {};
   const size = width === 1280 ? '' : `scale=${width}:-2:flags=lanczos,`;
-  const input = ['-f', 'concat', '-i', path.join(folder, 'frames.txt'), '-t', String(seconds), '-vf', `fps=30,${size}format=yuv420p`, '-an'];
+  const input = ['-f', 'concat', '-i', path.join(folder, 'frames.txt'), '-t', String(seconds), '-vf', `fps=60,${size}format=yuv420p`, '-an'];
   const file = extension => path.join(out, `${name}.${extension}`);
 
   await Promise.all([
-    ffmpeg(...input, '-c:v', 'libx264', '-preset', 'slower', '-crf', String(h264), '-movflags', '+faststart', file('mp4')),
-    ffmpeg(...input, '-c:v', 'libsvtav1', '-preset', '5', '-crf', String(av1), '-g', '250', file('webm')),
+    ffmpeg(...input, '-c:v', 'libx264', '-preset', 'slower', '-crf', String(h264 + less), '-movflags', '+faststart', file('mp4')),
+    ffmpeg(...input, '-c:v', 'libsvtav1', '-preset', '5', '-crf', String(Math.min(63, av1 + shorter + less)), '-g', '250', file('webm')),
   ]);
   await ffmpeg('-ss', String(recording.poster ?? seconds / 2), '-i', file('mp4'), '-frames:v', '1', '-c:v', 'libwebp', '-quality', String(stillQuality), file('webp'));
   await ffmpeg('-i', file('mp4'), '-vf', 'fps=1,scale=640:-1,tile=4x7', '-frames:v', '1', path.join(root, '.frames', `${name}-sheet.jpg`));
