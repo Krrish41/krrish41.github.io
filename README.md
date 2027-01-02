@@ -55,7 +55,7 @@ Requests that would write to a live server can be held back with `hold`. Wallets
 
 ## Tests
 
-`npm test` checks the links inside the site, the length and size of the recordings, and the pages in a real browser from 360 to 1920 pixels: that the ride catches the visitor at each project and lets him go again, that every recording plays by itself when it comes into view, that screen, text and buttons never cover each other, that the road never runs through a text, that no line shows where the ride ends and the map begins, at any speed, that fast scrolling never leads to an empty last screen, that the last screen stays above the keyboard of a phone, and that the keyboard reaches everything. GitHub Actions runs it on every push and publishes only if it passes.
+`npm test` checks the links inside the site, the length and size of the recordings, and the pages in a real browser from 360 to 1920 pixels: that the ride catches the visitor at each project and lets him go again, that every recording plays by itself when it comes into view, that screen, text and buttons never cover each other, that the road never runs through a text, that whoever comes back to the top sees the name again, that no line shows where the ride ends and the map begins, at any speed, that fast scrolling never leads to an empty last screen, that the last screen stays above the keyboard of a phone, and that the keyboard reaches everything. GitHub Actions runs it on every push and publishes only if it passes.
 
 ## License
 

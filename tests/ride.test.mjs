@@ -381,6 +381,55 @@ test('the screens of the map have their still pictures before the visitor gets t
   await close();
 });
 
+test('whoever comes back to the top sees the name again, and a turn of the wheel before it, too', async () => {
+  for (const [width, height] of [[1920, 935], [390, 844]]) {
+    const { page, errors, close } = await open(width, height);
+    await page.waitForSelector('.intro[data-drawn]');
+    await page.waitForFunction(() => document.querySelector('.ride-stage').dataset.drawn === '0');
+    const eye = await page.context().newPage(); // reads the pictures
+    await page.bringToFront();
+    const box = await page.locator('.intro h1').boundingBox();
+    // The name is drawn on a canvas, so only the bright points in its place say whether it can be seen.
+    const letters = async () => {
+      const picture = (await page.screenshot({ clip: box })).toString('base64');
+      return eye.evaluate(async picture => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+        let bright = 0;
+        for (let i = 0; i < data.length; i += 4) if (Math.min(data[i], data[i + 1], data[i + 2]) > 100) bright++;
+        return bright;
+      }, picture);
+    };
+    const first = await letters();
+    assert.ok(first > 2000, `${first} bright points at the beginning`);
+
+    for (const [place, top] of [['the first project', 1.4 * height], ['the third project', 5.4 * height], ['the map', 9.5 * height]]) {
+      for (const [left, share] of [[100, 0.6], [0, 0.9]]) {
+        await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), top);
+        await page.waitForTimeout(1500);
+        const time = await page.evaluate(left => new Promise(done => {
+          const begin = performance.now();
+          scrollTo({ top: left, behavior: 'instant' });
+          requestAnimationFrame(function look() {
+            const time = performance.now() - begin;
+            if (Number(document.querySelector('.ride-stage').dataset.drawn) < 14 || time > 6000) done(time); else requestAnimationFrame(look);
+          });
+        }), left);
+        const name = `from ${place} to ${left} px at ${width} px`;
+        // About 0.5 seconds on a normal computer, the servers of GitHub are slower.
+        assert.ok(time < 1800, `${Math.round(time)} ms until the opening is there, ${name}`);
+        await page.waitForTimeout(700);
+        const seen = await letters();
+        assert.ok(seen > first * share, `${seen} of ${first} bright points, ${name}`);
+      }
+    }
+    assert.deepEqual(errors, []);
+    await close();
+  }
+});
+
 test('whoever arrives fast at the last screen sees no empty page and can write at once', async () => {
   // The first pictures of the scene are only mist, up to number 95 and 52.
   for (const [width, height, mist] of [[1920, 935, 95], [390, 844, 52]]) {

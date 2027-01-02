@@ -3,6 +3,7 @@
 // Places are given in windows from the top of the page, goals and cameras as numbers of pictures.
 export const block = 2; // a way and its stop
 export const catchAt = 0.6; // from here on the next stop has the camera
+export const opening = 0.35; // above this the way back leads to the first picture, and each place shows the same as on the way there
 const letGo = 0.06;
 const own = 0.46; // the share of the way that moves only with the visitor's scrolling
 const near = 0.1; // the last tenth of a way takes the camera long, and the visitor thinks that it has arrived
@@ -19,8 +20,8 @@ export function startWay(stops, count) {
     const from = n ? stops[n - 1] : 0;
     const to = stops[n] ?? count - 1;
     const done = (at - from) / (to - from);
-    if (done <= near) back = false; else if (done >= 1 - near) back = true;
-    const start = n || back ? letGo : 0;
+    if (done <= near || position < opening) back = false; else if (done >= 1 - near) back = true;
+    const start = n ? letGo : back ? opening : 0;
     const end = n < stops.length ? catchAt : lastWay;
     const share = Math.min(1, Math.max(0, (position - n * block - start) / (end - start)));
     if (share === 0) return from;

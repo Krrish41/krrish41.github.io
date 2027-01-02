@@ -27,7 +27,7 @@ export const projects = [
     id: 'chameleonshell',
     name: 'ChameleonShell',
     large: true,
-    what: 'A fake Linux server that is meant to be attacked, so that defenders can watch. I built it as my capstone project.',
+    what: 'A fake Linux server that is meant to be attacked, so that defenders can watch.',
     hard: 'Fakes are found out when their answers contradict each other. Here every command reads and changes one state of files, processes and clock. It passes 49 of 49 checks that a real Ubuntu server passes too. Cowrie, the usual tool, passed 34 as shipped. I wrote the checks myself, and it has not been on the open internet yet.',
     live: ['Open the site', 'https://krrish41.github.io/chameleonshell/'],
     code: 'https://github.com/Krrish41/chameleonshell',

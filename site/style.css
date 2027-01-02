@@ -152,7 +152,7 @@ body:has(.report) header { justify-content: flex-end; }
 .scene img { max-width: none; }
 .scene .play { left: max(1.25rem, var(--sign-left)); right: auto; bottom: 1.25rem; }
 
-.ride { position: relative; display: flex; flex-direction: column; justify-content: space-between; }
+.ride { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; }
 .ride-stage { position: sticky; top: 0; flex: none; height: 100vh; overflow: hidden; background: var(--night); }
 .ride-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
 .ride-stage[data-drawn] canvas { visibility: visible; }
@@ -166,8 +166,8 @@ body:has(.report) header { justify-content: flex-end; }
 .far span { translate: 0 calc(100% + 0.25rem); padding: calc(0.25rem + 0.2em) 0.75rem 0.25rem; border-radius: var(--radius); background: var(--light); color: var(--color-text); font-size: var(--size-small); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
 .far:hover span { opacity: 1; }
 .ride-stage video[data-called] { filter: brightness(1.5) saturate(1.2); }
-/* Haze that stands on the lower end of the ride and scrolls with the page, so no edge can ever be seen there, however fast somebody scrolls and whatever picture is behind it. */
-.ride::after { content: ''; position: absolute; inset: auto 0 -2px; height: 70vh; background: linear-gradient(rgb(223 232 246 / 0), rgb(223 232 246 / 0.06) 15%, rgb(223 232 246 / 0.24) 30%, rgb(223 232 246 / 0.5) 45%, rgb(223 232 246 / 0.76) 60%, rgb(223 232 246 / 0.94) 75%, var(--color-page) 90%); pointer-events: none; }
+/* Haze that stands on the lower end of the ride and scrolls with the page, so no edge can ever be seen there, however fast somebody scrolls and whatever picture is behind it. It covers the bar with the projects, too, and the map lies above all of it. */
+.ride::after { content: ''; position: absolute; z-index: 10; inset: auto 0 -2px; height: 70vh; background: linear-gradient(rgb(223 232 246 / 0), rgb(223 232 246 / 0.06) 15%, rgb(223 232 246 / 0.24) 30%, rgb(223 232 246 / 0.5) 45%, rgb(223 232 246 / 0.76) 60%, rgb(223 232 246 / 0.94) 75%, var(--color-page) 90%); pointer-events: none; }
 .ride .intro { position: absolute; inset: 0 0 auto; pointer-events: none; }
 .ride .opening:not([data-far]) { pointer-events: auto; }
 .ride .intro[data-drawn] h1 { color: transparent; }

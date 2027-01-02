@@ -8,7 +8,7 @@ import { rehearse } from './rehearse.js';
 import { around, lay, place } from './scene.js';
 import { startTitle } from './title.js';
 import { travel } from './travel.js';
-import { block, catchAt, lastWay, lengthOf, passing, startCamera, startWay } from './way.js';
+import { block, catchAt, lastWay, lengthOf, opening as openingAt, passing, startCamera, startWay } from './way.js';
 
 const openingShare = 0.4; // of the first way, until the name and the opening are gone
 const hidden = 0.002; // nobody can see that
@@ -107,6 +107,7 @@ export function ride(night, manifest, articles, view, kind) {
   let cover = 0; // how much of the last picture can be seen then
   let posterless = true; // the screens that nobody can see in the first view
   let mapIsNext = false;
+  let hurries = false; // back to the opening, for somebody who didn't come slowly
   function update() { waiting ||= requestAnimationFrame(draw); }
   const lamp = startLamp(stage, update, signal);
   const title = startTitle(intro, view, set, update, signal);
@@ -135,13 +136,15 @@ export function ride(night, manifest, articles, view, kind) {
     const goal = leap ? last : travel.on ? passing(position, stops, set.count) : goalOf(position, camera.at);
     const morning = position > end - lastWay;
     const seconds = before ? (time - before) / 1000 : 1 / 60;
-    camera.pace = leg * (morning ? 1.5 : 0.45); // there it has to be at the end when the map comes
+    const home = position < openingAt && camera.at > goal;
+    hurries = home && (hurries || camera.at - goal > stops[0] * 0.9);
+    camera.pace = leg * (morning ? 1.5 : home ? 1 : 0.45); // at the end when the map comes, and nobody waits for the name in the sky
     if (morning && !mapIsNext) {
       mapIsNext = true;
       // The still pictures of the whole map, so that whoever rushes through it finds no empty screen.
       for (const picture of document.querySelectorAll('.map .screen img')) Object.assign(picture, { fetchPriority: 'low', loading: 'eager' });
     }
-    const moves = camera.step(goal, seconds, travel.on);
+    const moves = camera.step(goal, seconds, travel.on || hurries);
     before = moves ? time : 0;
     const at = Math.min(last, Math.max(0, camera.at));
     if (position < end + 2) film.want(at, camera.speed); else film.rest();
