@@ -10,8 +10,11 @@ export async function rehearse(sections, signal) {
   const box = document.createElement('div');
   box.className = 'rehearsal';
   box.inert = true;
+  box.setAttribute('aria-hidden', 'true');
   document.body.append(box);
-  for (const section of sections) {
+  rehearsal: for (const section of sections) {
+    const isNeeded = () => !signal.aborted && section.getBoundingClientRect().top > innerHeight; // not for somebody who sees the real one already
+    if (!isNeeded()) continue;
     // In a template the browser loads nothing. A direct copy would fetch every picture of the map.
     const draft = document.createElement('template');
     draft.innerHTML = section.outerHTML;
@@ -35,7 +38,9 @@ export async function rehearse(sections, signal) {
       for (const part of [copy, ...copy.querySelectorAll('.stop, .small, .elsewhere, .about')]) {
         copy.style.translate = `0 ${part === copy ? 0 : -part.offsetTop}px`;
         await pause(50);
-        if (signal.aborted) return box.remove();
+        if (isNeeded()) continue;
+        box.replaceChildren();
+        continue rehearsal;
       }
     }
   }

@@ -306,7 +306,8 @@ function filesOf(name, set, signal, changed, arrived, patient) {
       moved = true;
       files.ask(numbers.filter(n => !files.files.has(n)));
     },
-    complete: () => numbers.every(n => files.files.get(n)),    want(at) {
+    complete: () => numbers.every(n => files.files.get(n)),
+    want(at) {
       const near = [...numbers].sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
       moved ||= at > 0.5;
       files.ask(near.slice(0, moved ? 40 : patient() ? 15 : 5).filter(n => !files.files.has(n)));
