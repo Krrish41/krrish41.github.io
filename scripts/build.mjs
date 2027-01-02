@@ -111,7 +111,7 @@ const small = project => `
         ${links(project)}${screen(project) || ''}
       </li>`;
 const layout = await read('content/layout.html');
-const mark = (await read('content/mark.svg')).trim();
+const mark = '<img class="mark" src="/icon.png" width="192" height="192" alt="">';
 // LinkedIn and others keep a share picture as long as its address stays the same. So a changed picture gets a new one.
 async function shared(image) {
   const content = await readFile(path.join(root, 'site', image));
