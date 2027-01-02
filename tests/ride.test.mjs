@@ -661,7 +661,7 @@ test('a video that reports its start late does not stop the one at the next stop
 });
 
 test('nothing jumps while the first view loads', async () => {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+  for (const [width, height] of [[1440, 900], [1366, 650], [390, 844]]) {
     const { page, close } = await open(width, height, () => {
       window.jumps = [];
       new PerformanceObserver(list => {

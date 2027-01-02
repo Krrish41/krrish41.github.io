@@ -13,11 +13,30 @@ export function startTitle(intro, view, set, changed, signal) {
   let width = 0;
   let flat = null; // the letters alone, for breeze.js
 
+  // Letters on a canvas don't count for the browser. So the page shows its own once before the canvas takes over,
+  // otherwise something else would be the largest thing of the first view, and the page would seem slow.
+  const shown = async () => {
+    if (PerformanceObserver.supportedEntryTypes?.includes('paint')) {
+      await new Promise(done => new PerformanceObserver((list, me) => {
+        if (!list.getEntriesByName('first-contentful-paint').length) return;
+        me.disconnect();
+        done();
+      }).observe({ type: 'paint', buffered: true }));
+    }
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  };
+
   // The style has loaded the first one already.
   const loadSky = n => fetch(`/ride/sky/${view}/${String(n).padStart(4, '0')}.webp`, { signal, cache: n ? 'default' : 'force-cache' })
     .then(answer => (answer.ok ? answer.blob() : Promise.reject(new Error(answer.status))))
-    .then(createImageBitmap)
-    .then(sky => { skies.set(n, sky); intro.setAttribute('data-drawn', ''); changed(); });
+    .then(async picture => {
+      const sky = await createImageBitmap(picture);
+      if (!n) await shown();
+      if (signal.aborted) return;
+      skies.set(n, sky);
+      intro.setAttribute('data-drawn', '');
+      changed();
+    });
   loadSky(0).then(() => addEventListener('scroll', () => {
     for (let n = 1; n < set.skies; n++) loadSky(n).catch(() => {});
   }, { once: true, passive: true, signal })).catch(() => {});

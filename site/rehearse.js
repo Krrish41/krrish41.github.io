@@ -25,6 +25,13 @@ export async function rehearse(sections, signal) {
     copy.querySelectorAll('img').forEach(picture => { picture.src = dot; picture.loading = 'eager'; });
     // A long paragraph can be larger than the name in the sky. The browser would take it for the largest thing of the first view, and the page for slow.
     copy.querySelectorAll('p:not(.links)').forEach(text => { if (text.textContent.length > 80) text.textContent = text.textContent.slice(0, 80); });
+    // So can a heading with several lines. With a box for each word all its letters are drawn, and none of the boxes is large.
+    copy.querySelectorAll('h2').forEach(heading => heading.replaceChildren(...heading.textContent.trim().split(/\s+/).flatMap(word => {
+      const part = document.createElement('span');
+      part.style.display = 'inline-block';
+      part.textContent = word;
+      return [part, ' '];
+    })));
     copy.querySelectorAll('.rider').forEach(rider => {
       rider.hidden = false;
       rider.style.transform = 'translate(200px, 200px) rotate(0.3rad)';

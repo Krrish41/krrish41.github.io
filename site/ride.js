@@ -182,7 +182,7 @@ export function ride(night, manifest, articles, view, kind) {
       const pool = lamp.pool(light, stage.clientWidth, box.y + set.height * 0.45 * box.scale);
       const blows = still === 1 && breeze.draw(time, { number: goal, still: film.still.picture(goal), box, light, pool, name: gone ? null : title.opening() });
       if (blows) update(); else breeze.hide();
-      const now = blows ? `breeze at ${spot.n}` : [spot.n, spot.mix, still, gone, light.x, light.y, light.power, title.ready()].join();
+      const now = blows ? `breeze at ${spot.n}, name ${title.ready() > 0}` : [spot.n, spot.mix, still, gone, light.x, light.y, light.power, title.ready()].join();
       if (now !== drawn) {
         drawn = now;
         const sharp = canvas.width / stage.clientWidth;
