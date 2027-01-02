@@ -116,6 +116,32 @@ test('text is at least 14 px in at most six sizes, and everything to tap is at l
   await close();
 });
 
+test('all buttons have one look, and capitals stand in their middle', async () => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1920, height: 935 }]) {
+    const { page, close } = await open('/', { viewport });
+    await page.evaluate(() => document.fonts.ready);
+    const buttons = await page.evaluate(() => [...document.querySelectorAll('.links a, .address a, .address button, .ride-bar a, .ride-bar button, .contact form button')]
+      .filter(element => element.checkVisibility() && !element.closest('[data-scene]'))
+      .map(element => {
+        const { fontSize, fontWeight, borderRadius, font } = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        const pen = document.createElement('canvas').getContext('2d');
+        pen.font = font;
+        const foot = document.createElement('span'); // it stands on the line of the letters
+        foot.style.cssText = 'display: inline-block; align-self: baseline';
+        const word = document.createElement('span');
+        word.append(...element.childNodes, foot);
+        element.append(word);
+        const middle = foot.getBoundingClientRect().bottom - pen.measureText('H').actualBoundingBoxAscent / 2;
+        return { name: word.textContent.trim(), look: [fontSize, fontWeight, borderRadius, element.offsetHeight].join(' '), off: middle - (box.top + box.height / 2) };
+      }));
+    assert.ok(buttons.length > 20, `${buttons.length} buttons`);
+    assert.deepEqual([...new Set(buttons.map(({ look }) => look))], [buttons[0].look], `${viewport.width} px`);
+    assert.deepEqual(buttons.filter(({ off }) => Math.abs(off) > 1), [], `${viewport.width} px`);
+    await close();
+  }
+});
+
 test('a recording plays when it is in view and loads nothing before', async () => {
   const { page, errors, close } = await open('/', { plain: true });
   const requests = [];
