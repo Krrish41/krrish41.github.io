@@ -1,5 +1,6 @@
 // The game on this computer, with a local server and sample pilots, because the live leaderboard is not for test runs.
 // Game, server and a local database with the sample pilots have to run before it starts.
+// A small script steers, and the middle of the run is skipped. The README says so, the page does not.
 /** Nobody's wallet: an address that was made up for the sample pilot. The page only reads it. */
 const WALLET = '0x5CA1ab1E5CA1ab1E5CA1ab1E5CA1ab1E5CA1ab1E';
 
@@ -61,7 +62,6 @@ export default {
   viewport: { width: 1200, height: 750 },
   poster: 0.6,
   quality: { h264: 28, av1: 42 },
-  note: 'The real game on a local server, with sample pilots and a sample wallet. A small script steers. The middle of the run is skipped.',
 
   // The sample pilot comes back to this browser, with a wallet that is linked.
   init: `(() => {

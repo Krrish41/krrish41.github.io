@@ -166,6 +166,8 @@ body:has(.report) header { justify-content: flex-end; }
 .far span { translate: 0 calc(100% + 0.25rem); padding: calc(0.25rem + 0.2em) 0.75rem 0.25rem; border-radius: var(--radius); background: var(--light); color: var(--color-text); font-size: var(--size-small); font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
 .far:hover span { opacity: 1; }
 .ride-stage video[data-called] { filter: brightness(1.5) saturate(1.2); }
+/* Haze that stands on the lower end of the ride and scrolls with the page, so no edge can ever be seen there, however fast somebody scrolls and whatever picture is behind it. */
+.ride::after { content: ''; position: absolute; inset: auto 0 -2px; height: 70vh; background: linear-gradient(rgb(223 232 246 / 0), rgb(223 232 246 / 0.06) 15%, rgb(223 232 246 / 0.24) 30%, rgb(223 232 246 / 0.5) 45%, rgb(223 232 246 / 0.76) 60%, rgb(223 232 246 / 0.94) 75%, var(--color-page) 90%); pointer-events: none; }
 .ride .intro { position: absolute; inset: 0 0 auto; pointer-events: none; }
 .ride .opening:not([data-far]) { pointer-events: auto; }
 .ride .intro[data-drawn] h1 { color: transparent; }

@@ -106,6 +106,7 @@ export function ride(night, manifest, articles, view, kind) {
   let leap = 0; // the farthest place on the page since the camera was put to the end of the ride, otherwise 0
   let cover = 0; // how much of the last picture can be seen then
   let posterless = true; // the screens that nobody can see in the first view
+  let mapIsNext = false;
   function update() { waiting ||= requestAnimationFrame(draw); }
   const lamp = startLamp(stage, update, signal);
   const title = startTitle(intro, view, set, update, signal);
@@ -135,6 +136,11 @@ export function ride(night, manifest, articles, view, kind) {
     const morning = position > end - lastWay;
     const seconds = before ? (time - before) / 1000 : 1 / 60;
     camera.pace = leg * (morning ? 1.5 : 0.45); // there it has to be at the end when the map comes
+    if (morning && !mapIsNext) {
+      mapIsNext = true;
+      // The still pictures of the whole map, so that whoever rushes through it finds no empty screen.
+      for (const picture of document.querySelectorAll('.map .screen img')) Object.assign(picture, { fetchPriority: 'low', loading: 'eager' });
+    }
     const moves = camera.step(goal, seconds, travel.on);
     before = moves ? time : 0;
     const at = Math.min(last, Math.max(0, camera.at));

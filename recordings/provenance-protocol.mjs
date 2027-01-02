@@ -1,6 +1,7 @@
 // The real marketplace on this computer, with a private chain and copies of the real pieces, because a purchase on SCAI costs real money.
 // Chain, pieces and website have to run on this computer before it starts.
 // The loading between two pages is cut out between record.mjs and encode.mjs, at the times in .frames/provenance-protocol/cuts.json.
+// The wallet is made for the test, and my own seal and the purchase are samples. The README says so, the page does not.
 import { writeFile } from 'node:fs/promises';
 
 const SITE = 'http://127.0.0.1:5205';
@@ -27,7 +28,6 @@ const arrival = (page, part) => page.waitForFunction(index => document.querySele
 export default {
   url: 'about:blank', // the page opens in prepare(), when the stand-in for the explorer is in place
   viewport: { width: 1200, height: 750 },
-  note: 'Recorded on my computer, with a private chain, a test wallet and copies of the nine real pieces. My own seal and the purchase are samples, and the loading is cut out.',
   poster: 3.5,
   quality: { h264: 26, av1: 42 }, // otherwise larger than the 4.0 and 2.5 MB that the site allows
 

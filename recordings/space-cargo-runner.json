@@ -1,7 +1,6 @@
 {
   "recorded": "2027-01-01",
   "seconds": 20.4,
-  "note": "The real game on a local server, with sample pilots and a sample wallet. A small script steers. The middle of the run is skipped.",
   "cues": [
     {
       "at": 0,

@@ -46,11 +46,16 @@ node scripts/encode.mjs chameleonshell
 
 The first line only checks that every step still works. The second one records, the third one makes an MP4, a WebM if it is smaller, and the still picture. It also saves `.frames/chameleonshell-sheet.jpg` with one picture per second, to look for anything that should not be in the video. Set `BROWSER_CHANNEL=chrome` to use Chrome.
 
-A recording shows the real program, either the public page or the same program on my computer with sample data. If it is the second, the `note` in the recording says so, and the note stands on the page. Requests that would write to a live server can be held back with `hold`. Wallets in the recordings are made for the test. A project that has no recording yet shows only a still picture, `site/videos/<id>.webp`.
+A recording shows the real program, either the public page or the same program on my computer with sample data. What is in the `note` of a recording stands beside it on the page. Two were recorded on my computer and have no note there:
+
+- **Space Cargo Runner:** the real game on a local server, with sample pilots and a sample wallet. A small script steers, and the middle of the run is skipped.
+- **Provenance Protocol:** the real marketplace with a private chain, a test wallet and copies of the nine real pieces. My own seal and the purchase are samples, and the loading is cut out.
+
+Requests that would write to a live server can be held back with `hold`. Wallets in the recordings are made for the test. A project that has no recording yet shows only a still picture, `site/videos/<id>.webp`.
 
 ## Tests
 
-`npm test` checks the links inside the site, the length and size of the recordings, and the pages in a real browser from 360 to 1920 pixels: that the ride catches the visitor at each project and lets him go again, that every recording plays by itself when it comes into view, that screen, text and buttons never cover each other, that the road never runs through a text, that fast scrolling never leads to an empty window or a picture of the night behind the map, that the last screen stays above the keyboard of a phone, and that the keyboard reaches everything. GitHub Actions runs it on every push and publishes only if it passes.
+`npm test` checks the links inside the site, the length and size of the recordings, and the pages in a real browser from 360 to 1920 pixels: that the ride catches the visitor at each project and lets him go again, that every recording plays by itself when it comes into view, that screen, text and buttons never cover each other, that the road never runs through a text, that no line shows where the ride ends and the map begins, at any speed, that fast scrolling never leads to an empty last screen, that the last screen stays above the keyboard of a phone, and that the keyboard reaches everything. GitHub Actions runs it on every push and publishes only if it passes.
 
 ## License
 

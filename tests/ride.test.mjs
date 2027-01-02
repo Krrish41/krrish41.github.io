@@ -287,12 +287,10 @@ async function rushDown(width, height) {
   await page.evaluate(() => {
     window.seen = [];
     const opacity = element => Number(getComputedStyle(element).opacity);
-    const [ride, scene, about, more] = ['.ride-stage', '.contact > div', '.about', '#more h2'].map(part => document.querySelector(part));
+    const [scene, about] = ['.contact > div', '.about'].map(part => document.querySelector(part));
     requestAnimationFrame(function look(now) {
       window.seen.push({
         now,
-        map: more.getBoundingClientRect().top < innerHeight && ride.getBoundingClientRect().bottom > 0,
-        ride: Number(ride.dataset.drawn),
         there: scrollY + innerHeight > document.documentElement.scrollHeight - 3,
         about: opacity(about),
         scene: opacity(scene.querySelector('canvas')),
@@ -312,15 +310,75 @@ async function rushDown(width, height) {
   return { page, close, seen };
 }
 
-test('whoever scrolls fast finds the morning behind the map, never the night', async () => {
+// Behind the heading "More projects" the lower edge of the ride comes into the window, and nobody may see a line there, whatever picture
+// stands behind it. So the picture is hidden here, and the bare colour of the night is left, which is the worst case. The map is hidden,
+// too, because its hills lie over both sides of the edge. A small mark says where the edge is.
+test('no line shows where the ride ends, scrolling slowly, normally and fast, down and up', async () => {
   for (const [width, height] of [[1920, 935], [390, 844]]) {
-    const { page, close, seen } = await rushDown(width, height);
-    const last = await page.evaluate(async () => (await (await fetch('/ride/manifest.json')).json()).sets[innerWidth < innerHeight ? 'tall' : 'wide'].count - 1);
-    const behind = [...new Set(seen.filter(({ map }) => map).map(({ ride }) => ride))];
-    assert.ok(behind.length, `the map was seen at ${width} px`);
-    assert.ok(Math.min(...behind) > last * 0.93, `pictures ${behind} of ${last} at ${width} px`);
+    const { page, errors, close } = await open(width, height);
+    const color = await page.evaluate(() => {
+      const mark = Object.assign(document.createElement('i'), { style: 'position: absolute; z-index: 99; bottom: 0; left: 0; width: 8px; height: 8px; background: #f0f' });
+      document.querySelector('.ride').append(mark);
+      document.head.append(Object.assign(document.createElement('style'), { textContent: '.ride-stage > *, .map, .map * { visibility: hidden !important; }' }));
+      return getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+    });
+    const session = await page.context().newCDPSession(page);
+    const frames = [];
+    session.on('Page.screencastFrame', ({ data, sessionId }) => {
+      frames.push(data);
+      session.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+    });
+    const eye = await page.context().newPage(); // reads the pictures, so that it doesn't keep the page from scrolling
+    await page.bringToFront();
+    const edge = () => page.evaluate(() => document.querySelector('.ride').getBoundingClientRect().bottom / innerHeight);
+    await page.mouse.move(width / 2, height / 2);
+    for (const [step, from] of [[24, 1.1], [80, 1.3], [160, 1.6]]) {
+      await page.evaluate(from => scrollBy({ top: document.querySelector('.ride').getBoundingClientRect().bottom - from * innerHeight, behavior: 'instant' }), from);
+      for (const way of [1, -1]) {
+        frames.length = 0;
+        await session.send('Page.startScreencast', { format: 'png' });
+        for (let i = 0; i < 400 && (way > 0 ? await edge() > -0.1 : await edge() < 1.1); i++) {
+          await page.mouse.wheel(0, step * way);
+          await page.waitForTimeout(20);
+        }
+        await session.send('Page.stopScreencast');
+        const rows = await eye.evaluate(async ({ frames, color }) => {
+          const rows = [];
+          for (const frame of frames) {
+            const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${frame}`)).blob());
+            const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
+            context.drawImage(bitmap, 0, 0);
+            const marks = context.getImageData(3, 0, 1, bitmap.height).data;
+            let lowest = -1;
+            for (let y = 0; y < bitmap.height; y++) if (marks[y * 4] > 200 && marks[y * 4 + 1] < 60 && marks[y * 4 + 2] > 200) lowest = y;
+            if (lowest < 0) continue;
+            const row = context.getImageData(12, lowest, bitmap.width - 12, 1).data;
+            rows.push({ at: lowest, apart: row.reduce((most, value, i) => (i % 4 === 3 ? most : Math.max(most, Math.abs(value - color[i % 4]))), 0) });
+          }
+          return rows;
+        }, { frames, color });
+        const name = `${step} px ${way > 0 ? 'down' : 'up'} at ${width} px`;
+        assert.ok(rows.length, `the edge was never in a picture, ${name}`);
+        const worst = rows.reduce((a, b) => (b.apart > a.apart ? b : a));
+        assert.ok(worst.apart <= 2, `a line at ${worst.at} px, ${worst.apart} of 255 levels, in ${rows.length} pictures, ${name}`);
+      }
+    }
+    assert.deepEqual(errors, []);
     await close();
   }
+});
+
+test('the screens of the map have their still pictures before the visitor gets there', async () => {
+  const { page, errors, close } = await open();
+  const there = () => page.evaluate(() => [...document.querySelectorAll('.map .screen img')].filter(picture => picture.naturalWidth).length);
+  await rideTo(page, 3);
+  await pictureIsThere(page, 3);
+  assert.equal(await there(), 0, 'nothing is loaded too early');
+  await page.evaluate(() => scrollBy({ top: innerHeight, behavior: 'instant' }));
+  await page.waitForFunction(() => [...document.querySelectorAll('.map .screen img')].every(picture => picture.naturalWidth));
+  assert.ok(await there() > 10);
+  assert.deepEqual(errors, []);
+  await close();
 });
 
 test('whoever arrives fast at the last screen sees no empty page and can write at once', async () => {
@@ -337,6 +395,7 @@ test('whoever arrives fast at the last screen sees no empty page and can write a
     await close();
   }
 });
+
 test('on the way to the last screen the page stays as wide as the phone', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await keepMailInside(context);

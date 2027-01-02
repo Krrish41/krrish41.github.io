@@ -11,7 +11,6 @@ export const projects = [
     live: ['Play the game', 'https://krrish41.github.io/space-cargo-runner/'],
     code: 'https://github.com/Krrish41/space-cargo-runner',
     built: 'TypeScript, React, Phaser, Express, Socket.IO, PostgreSQL',
-    note: 'In the recording a script presses the arrow keys.',
   },
   {
     id: 'provenance-protocol',
@@ -23,7 +22,6 @@ export const projects = [
     live: ['Open the marketplace', 'https://provenance-protocol.vercel.app'],
     code: 'https://github.com/Krrish41/provenance-protocol',
     built: 'Solidity, Hardhat, React, wagmi, viem, IPFS',
-    note: 'The recording uses a test wallet without money.',
   },
   {
     id: 'chameleonshell',
