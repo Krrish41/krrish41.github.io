@@ -3,6 +3,8 @@ import { ownButton } from './recordings.js';
 
 export const screenSize = { width: 1280, height: 800 };
 const rim = 16;
+const phoneRim = 8;
+export const isPhone = () => innerWidth < 640;
 
 export const fileOf = (view, n) => `/ride/${view}/${String(n).padStart(4, '0')}.webp`;
 
@@ -23,7 +25,8 @@ export function around(corners) {
 }
 
 // The picture fills the window. What is cut off is never a screen at which the ride stops.
-export function place(element, set, sign, width, height) {
+// On a phone it is a little larger, so that the screen reaches almost from edge to edge, and all of the sky above it is shown.
+export function place(element, set, sign, width, height, close = isPhone()) {
   let scale = Math.max(width / set.width, height / set.height);
   // A window that is a little smaller than the picture shows it pixel by pixel, which is sharper than any other size.
   const exact = 1 / devicePixelRatio;
@@ -31,6 +34,11 @@ export function place(element, set, sign, width, height) {
   const start = (size, full, first) => Math.min(0, Math.max((size - full * scale) / 2, rim - first * scale));
   const whole = value => Math.round(value * devicePixelRatio) / devicePixelRatio;
   const box = { scale, x: whole(start(width, set.width, sign.left)), y: whole(start(height, set.height, sign.top)) };
+  if (close) {
+    box.scale = scale = Math.max(scale, (width - 2 * phoneRim) / (sign.right - sign.left));
+    box.x = whole((width - (sign.left + sign.right) * scale) / 2);
+    box.y = 0;
+  }
   const lengths = { '--sign-left': sign.left * scale + box.x, '--sign-right': sign.right * scale + box.x, '--sign-bottom': sign.bottom * scale + box.y, '--px': scale, '--x': box.x, '--y': box.y };
   for (const [name, value] of Object.entries(lengths)) element.style.setProperty(name, `${value}px`);
   return box;

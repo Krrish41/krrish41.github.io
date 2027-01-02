@@ -1,6 +1,6 @@
 // Hands out the rendered pictures of a way, forwards, backwards and after a jump.
 // They come as short pieces of video that are decoded here. Browsers that can't do that get every tenth picture as a file.
-import { fileOf } from './scene.js';
+import { fileOf, isPhone } from './scene.js';
 
 const pieceLength = 12; // like in ride/film.py. The first picture of a piece can be decoded without the ones before it
 const order = Array.from({ length: 36 }, (_, i) => (i % 9 === 6 ? -(i + 3) / 9 : i - Math.floor((i + 3) / 9))); // of the pieces around the camera: 0 to 5, one behind, 6 to 13, one behind ...
@@ -163,7 +163,7 @@ function loader(signal, parallel, address, arrived, changed) {
 function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
   const have = new Map();
   const pending = new Set();
-  const room = set.width > set.height ? 32 : 28; // decoded pictures that are kept
+  const room = set.width > set.height ? 32 : isPhone() ? 16 : 28; // decoded pictures that are kept. Each one takes 4 MB, and a phone closes a page that takes too much
   let at = 0;
   let speed = 0;
   let decoder = null;

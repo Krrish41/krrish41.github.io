@@ -5,7 +5,7 @@ import { openFilm, pointsAt } from './film.js';
 import { startLamp } from './lamp.js';
 import { showPoster, takeOver } from './recordings.js';
 import { rehearse } from './rehearse.js';
-import { around, lay, place } from './scene.js';
+import { around, isPhone, lay, place } from './scene.js';
 import { startTitle } from './title.js';
 import { travel } from './travel.js';
 import { block, catchAt, lastWay, lengthOf, opening as openingAt, passing, startCamera, startWay } from './way.js';
@@ -79,6 +79,13 @@ export function ride(night, manifest, articles, view, kind) {
   const film = openFilm(view, set, kind, signal, () => update(), poster.querySelector('img'));
   let screen = 0;
   let box = { scale: 1, x: 0, y: 0 };
+  let boxes = [box, box]; // at the opening, and from the first screen on
+  const boxAt = at => {
+    const share = Math.min(1, at / stops[0]);
+    const near = share * share * (3 - 2 * share);
+    const [a, b] = boxes;
+    return near === 1 ? b : { scale: a.scale + (b.scale - a.scale) * near, x: a.x + (b.x - a.x) * near, y: a.y + (b.y - a.y) * near };
+  };
   function measure() {
     const first = !screen;
     screen = stage.clientHeight;
@@ -88,8 +95,9 @@ export function ride(night, manifest, articles, view, kind) {
     });
     night.style.height = `${(end + 1) * screen}px`;
     const width = stage.clientWidth;
-    box = place(night, set, sign, width, screen);
-    const sharp = Math.min(devicePixelRatio, mostDetail / box.scale);
+    boxes = [place(night, set, sign, width, screen, false), place(night, set, sign, width, screen)];
+    box = boxAt(Math.max(0, camera.at));
+    const sharp = Math.min(devicePixelRatio, mostDetail / boxes[1].scale);
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(screen * sharp);
     title.measure(canvas, sharp);
@@ -147,6 +155,7 @@ export function ride(night, manifest, articles, view, kind) {
     const moves = camera.step(goal, seconds, travel.on || hurries);
     before = moves ? time : 0;
     const at = Math.min(last, Math.max(0, camera.at));
+    box = boxAt(at);
     if (position < end + 2) film.want(at, camera.speed); else film.rest();
     if (posterless && (at > 0.5 || film.patient())) {
       posterless = false;
@@ -182,7 +191,7 @@ export function ride(night, manifest, articles, view, kind) {
       const pool = lamp.pool(light, stage.clientWidth, box.y + set.height * 0.45 * box.scale);
       const blows = still === 1 && breeze.draw(time, { number: goal, still: film.still.picture(goal), box, light, pool, name: gone ? null : title.opening() });
       if (blows) update(); else breeze.hide();
-      const now = blows ? `breeze at ${spot.n}, name ${title.ready() > 0}` : [spot.n, spot.mix, still, gone, light.x, light.y, light.power, title.ready()].join();
+      const now = blows ? `breeze at ${spot.n}, name ${title.ready() > 0}` : [spot.n, spot.mix, still, gone, light.x, light.y, light.power, title.ready(), box.scale].join();
       if (now !== drawn) {
         drawn = now;
         const sharp = canvas.width / stage.clientWidth;
@@ -240,7 +249,7 @@ export function ride(night, manifest, articles, view, kind) {
     setTimeout(() => { element.style.opacity = ''; }, 250);
   };
   setTimeout(() => { thin(signs[0].video); thin(bar); }, 1200);
-  rehearse(document.querySelectorAll('.map, .contact'), signal);
+  if (!isPhone()) rehearse(document.querySelectorAll('.map, .contact'), signal); // a second map is too much for the memory of a phone
   for (const { video, article } of signs) {
     video.addEventListener('playing', () => thin(video), { once: true, signal });
     video.addEventListener('play', name, { signal });

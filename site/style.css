@@ -199,7 +199,7 @@ body:has(.report) header { justify-content: flex-end; }
 }
 @media (orientation: portrait) {
   /* The road shows between the screen and the text, which stands at the bottom, above the numbers. */
-  .dark .panel { justify-content: flex-end; margin-left: 0; padding: 0 max(1.25rem, var(--sign-left)) 5rem; background: none; overflow: clip; }
+  .dark .panel { justify-content: flex-end; height: 100dvh; margin-left: 0; padding: 0 max(1.25rem, var(--sign-left)) 5rem; background: none; overflow: clip; }
   .dark .panel h3 { position: relative; }
   .dark .panel h3::before { content: ''; position: absolute; z-index: -1; inset: -5rem -50vw auto; height: 100vh; background: linear-gradient(transparent, var(--panel) 5rem); }
 }
@@ -332,6 +332,9 @@ body:has(.report) header { justify-content: flex-end; }
 .contact[data-scene] form { grid-template-rows: 1fr auto; }
 .contact[data-scene] form button { min-height: calc(47px * var(--k)); } /* the screen stands at a slant and takes some of it */
 .contact[data-scene] .address { position: absolute; bottom: 0.75rem; left: max(1.25rem, var(--sign-left)); margin: 0; }
+@media (orientation: portrait) {
+  .contact[data-scene] .address { bottom: calc(100vh - 100dvh + 1rem); } /* above the bar of the browser, which covers the end of the scene */
+}
 .contact[data-scene] .address :focus-visible { outline-color: #fff; }
 .contact[data-scene=still] img { --haze: linear-gradient(transparent var(--cut), #000 calc(var(--cut) + 3rem)); -webkit-mask: var(--haze); mask: var(--haze); }
 .contact[data-scene] .links { display: contents; }

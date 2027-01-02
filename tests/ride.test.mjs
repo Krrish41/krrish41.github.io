@@ -676,7 +676,10 @@ test('nothing jumps while the first view loads', async () => {
         else if (window.rehearsal) window.rehearsal = 'over';
       }).observe(document, { childList: true, subtree: true });
     });
-    await page.waitForFunction(() => window.rehearsal === 'over');
+    if (width < 640) {
+      await page.waitForTimeout(3000);
+      assert.equal(await page.evaluate(() => window.rehearsal), undefined, 'a phone has no memory for a second map');
+    } else await page.waitForFunction(() => window.rehearsal === 'over');
     await page.waitForTimeout(300);
     assert.deepEqual(await page.evaluate(() => window.jumps), [], `${width} x ${height}`);
     assert.equal(await page.evaluate(() => window.largest), 'first view', `the largest thing, ${width} x ${height}`);
