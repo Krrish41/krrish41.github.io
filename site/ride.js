@@ -8,10 +8,11 @@ import { rehearse } from './rehearse.js';
 import { around, lay, place } from './scene.js';
 import { startTitle } from './title.js';
 import { travel } from './travel.js';
-import { block, catchAt, lengthOf, passing, startCamera, startWay } from './way.js';
+import { block, catchAt, lastWay, lengthOf, passing, startCamera, startWay } from './way.js';
 
 const openingShare = 0.4; // of the first way, until the name and the opening are gone
 const hidden = 0.002; // nobody can see that
+const mapAt = 0.3; // windows before the end of the ride, where the map comes into the window
 const finger = 48; // pixels, the smallest area to tap
 export const mostDetail = 2; // the largest stills have so many points for each point of the film
 
@@ -102,6 +103,8 @@ export function ride(night, manifest, articles, view, kind) {
   let before = 0;
   let drawn = '';
   let current = -2;
+  let leap = 0; // the farthest place on the page since the camera was put to the end of the ride, otherwise 0
+  let cover = 0; // how much of the last picture can be seen then
   let posterless = true; // the screens that nobody can see in the first view
   function update() { waiting ||= requestAnimationFrame(draw); }
   const lamp = startLamp(stage, update, signal);
@@ -127,20 +130,44 @@ export function ride(night, manifest, articles, view, kind) {
   function draw(time) {
     waiting = 0;
     const position = scrollY / screen;
-    const goal = travel.on ? passing(position, stops, set.count) : goalOf(position, camera.at);
-    const moves = camera.step(goal, before ? (time - before) / 1000 : 1 / 60, travel.on);
+    if (leap) leap = position < leap - 0.05 ? 0 : Math.max(leap, position);
+    const goal = leap ? last : travel.on ? passing(position, stops, set.count) : goalOf(position, camera.at);
+    const morning = position > end - lastWay;
+    const seconds = before ? (time - before) / 1000 : 1 / 60;
+    camera.pace = leg * (morning ? 1.5 : 0.45); // there it has to be at the end when the map comes
+    const moves = camera.step(goal, seconds, travel.on);
     before = moves ? time : 0;
     const at = Math.min(last, Math.max(0, camera.at));
     if (position < end + 2) film.want(at, camera.speed); else film.rest();
     if (posterless && (at > 0.5 || film.patient())) {
       posterless = false;
       for (const { video } of signs) showPoster(video);
+      film.finish();
     }
 
     const gone = Math.min(1, at / (stops[0] * openingShare));
     const still = film.still.share(goal, moves, time);
     const spot = still === 1 ? { n: goal, mix: 0 } : film.spot(at, Math.abs(camera.speed) / (leg * 0.5), goal);
-    if (spot.n >= 0 && position < end + 1 && !film.still.awaited(goal)) {
+    // Whoever scrolls faster than the camera rides would come to the map with a picture of the night behind it. So the last picture,
+    // which is only mist, fades in, at the latest when the map is there. The camera waits there until the visitor scrolls back.
+    if (!leap && morning && goal - spot.n > leg * (position > end - mapAt ? 0.15 : 0.4) && film.get(last)) {
+      leap = position;
+      cover = 0;
+    }
+    if (leap && cover < 1) {
+      camera.jump(last);
+      breeze.hide();
+      const next = Math.min(1, Math.max(cover + seconds / 0.25, (position - end + lastWay) / (lastWay - mapAt)));
+      const sharp = canvas.width / stage.clientWidth;
+      context.setTransform(sharp, 0, 0, sharp, 0, 0);
+      context.globalAlpha = (next - cover) / (1 - cover); // it lies on what was drawn before
+      film.paint(context, { n: last, mix: 0 }, box);
+      context.globalAlpha = 1;
+      cover = next;
+      before = time;
+      signs.forEach(({ video }) => video.removeAttribute('data-lit'));
+      update();
+    } else if (spot.n >= 0 && position < end + 1 && !film.still.awaited(goal)) {
       const light = lamp.at(Math.min(1, (last - at) / (leg * 0.5))); // it goes out when the morning comes
       if (still && still < 1) update();
       const pool = lamp.pool(light, stage.clientWidth, box.y + set.height * 0.45 * box.scale);
@@ -177,6 +204,7 @@ export function ride(night, manifest, articles, view, kind) {
       sign.article.toggleAttribute('data-far', shown === hidden);
     });
     // On a phone the list has only numbers, which say nothing beside the opening.
+    stage.toggleAttribute('data-leap', leap && cover < 1);
     bar.toggleAttribute('data-gone', position > end - 0.5 || (view === 'tall' && gone < 1));
     if (moves) update();
     // The recording starts when the camera has arrived. The browser needs a moment to start a video, and during the glide everybody would see that.

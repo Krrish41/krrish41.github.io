@@ -9,7 +9,8 @@ import { startCamera } from './way.js';
 
 const ownWay = 0.3; // windows that the visitor scrolls by himself, then the camera goes on alone
 const way = 0.7; // windows that he can scroll in all
-const gone = 0.36; // the share of the film until "About" is away. By then the road shows through the mist
+const quick = 0.55; // seconds that the scene takes at least to come through the map, also when the camera did not ride
+const clear = { wide: 0.52, tall: 0.42 }; // the share of the film until "About" is away. Before 0.4 and 0.33 there is only mist, and the window would be empty
 const textSizes = [132, 104, 84, 66]; // on a screen of 1280 x 800, the first one at which the text fits
 const boardWidth = 600;
 const noLamp = { x: 0, y: 0, radius: 1, power: 0 }; // it is morning
@@ -78,7 +79,7 @@ export function contactScene(manifest, view, kind, mayMove) {
   section.dataset.scene = moves ? 'ride' : 'still';
 
   const breeze = moves && startBreeze(stage, picture, { name, set, changed: () => update() }, signal);
-  const camera = startCamera(set.count * 0.42);
+  const camera = startCamera(set.count);
   if (!moves) camera.jump(last);
   let film = null;
   let box = { scale: 1, x: 0, y: 0 };
@@ -87,6 +88,7 @@ export function contactScene(manifest, view, kind, mayMove) {
   let before = 0;
   let drawn = '';
   let moving = false;
+  let seen = 0; // how far the visitor sees the dive, 0 to 1. Without a picture it does not begin
   const update = () => { waiting ||= requestAnimationFrame(draw); };
   const placeNow = () => -section.getBoundingClientRect().top / height;
 
@@ -144,16 +146,22 @@ export function contactScene(manifest, view, kind, mayMove) {
   function draw(time) {
     waiting = 0;
     const position = placeNow();
-    if (position < -2.5) { film?.rest(); breeze.hide(); camera.jump(0); return; }
     film ??= openFilm(name, set, kind, signal, update);
+    if (scrollY > 0) film.finish();
+    if (!film.complete() && map.getBoundingClientRect().top < height) film.load();
+    if (position < -2.5) { film.rest(); breeze.hide(); camera.jump(0); seen = 0; return; }
     const own = Math.max(0, Math.min(1, position / ownWay)) * last * 0.06;
     const goal = travel.on ? last * Math.min(1, Math.max(0, position / way)) : position >= ownWay ? last : Math.round(own);
-    const going = camera.step(goal, before ? (time - before) / 1000 : 1 / 60, travel.on);
-    before = going ? time : 0;
+    const seconds = before ? (time - before) / 1000 : 1 / 60;
+    camera.pace = set.count * (position > way - 0.05 ? 1.25 : 0.6); // at the end of the page nobody wants to wait
+    // If the film is not there yet, the scene begins with its last picture. Until that one is there as well, "About" stays.
+    const late = goal === last && camera.at < last * 0.5 && !film.complete();
+    if (late && film.get(last)) camera.jump(last);
+    const going = late ? false : camera.step(goal, seconds, travel.on);
     const at = Math.min(last, Math.max(0, camera.at));
     film.want(at, camera.speed);
     const spot = film.spot(at, Math.abs(camera.speed) / (set.count * 0.5), goal);
-    const still = film.still.share(goal, going, time);
+    const still = film.still.share(goal, going || late, time);
     if (still && still < 1) update();
     if (still === 1 && breeze.draw(time, { number: goal, still: film.still.picture(goal), box, light: noLamp, pool: noLamp, name: null })) update();
     else breeze.hide();
@@ -167,13 +175,19 @@ export function contactScene(manifest, view, kind, mayMove) {
       hang(spot);
       stage.dataset.drawn = spot.n;
     }
+    const most = Math.min(0.05, seconds) / quick;
+    const wish = spot.n < 0 ? 0 : Math.min(at, spot.n + 1) / last; // on a slow computer the film comes later than the camera, and "About" waits for it
+    seen += Math.min(most, Math.max(-most, wish - seen));
+    if (seen !== wish) update();
+    before = going || seen !== wish ? time : 0;
     // The visitor goes down through the map: it comes closer and dissolves.
-    const dive = smooth(at / last / gone);
-    picture.style.opacity = spot.n < 0 ? 0 : smooth(at / last / (gone * 0.8));
+    const share = seen / clear[view];
+    const dive = smooth(share);
+    picture.style.opacity = smooth((share - 0.4) / 0.6);
     about.style.transform = dive ? `scale(${1 + dive * 0.9})` : '';
-    about.style.opacity = dive ? 1 - dive : '';
+    about.style.opacity = dive ? 1 - smooth((share - 0.55) / 0.45) : '';
     stage.toggleAttribute('data-here', dive > 0.5);
-    const lit = at > last * 0.86;
+    const lit = seen > 0.86;
     if (lit && !stage.hasAttribute('data-lit')) greet();
     stage.toggleAttribute('data-lit', lit);
     if (going) update();

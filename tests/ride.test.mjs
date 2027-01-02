@@ -279,6 +279,64 @@ test('the message on the last screen goes to the mail program of the visitor, an
 });
 
 // "About" grows while the visitor dives through it. If that made the page wider, a phone would zoom out and show an empty strip.
+// Scrolls to the end with the wheel, as fast as a hand can, and notes each picture of the browser on the way.
+async function rushDown(width, height) {
+  const { page, close } = await open(width, height);
+  await rideIsThere(page);
+  await page.waitForFunction(() => document.querySelector('.ride-stage').dataset.drawn);
+  await page.evaluate(() => {
+    window.seen = [];
+    const opacity = element => Number(getComputedStyle(element).opacity);
+    const [ride, scene, about, more] = ['.ride-stage', '.contact > div', '.about', '#more h2'].map(part => document.querySelector(part));
+    requestAnimationFrame(function look(now) {
+      window.seen.push({
+        now,
+        map: more.getBoundingClientRect().top < innerHeight && ride.getBoundingClientRect().bottom > 0,
+        ride: Number(ride.dataset.drawn),
+        there: scrollY + innerHeight > document.documentElement.scrollHeight - 3,
+        about: opacity(about),
+        scene: opacity(scene.querySelector('canvas')),
+        picture: Number(scene.dataset.drawn ?? -1),
+        lit: scene.hasAttribute('data-lit'),
+      });
+      requestAnimationFrame(look);
+    });
+  });
+  await page.mouse.move(width / 2, height / 2);
+  for (let i = 0; i < 400 && !(await page.evaluate(() => window.seen.at(-1)?.there)); i++) {
+    await page.mouse.wheel(0, 160);
+    await page.waitForTimeout(20);
+  }
+  await page.waitForSelector('.contact [data-lit]');
+  const seen = await page.evaluate(() => window.seen);
+  return { page, close, seen };
+}
+
+test('whoever scrolls fast finds the morning behind the map, never the night', async () => {
+  for (const [width, height] of [[1920, 935], [390, 844]]) {
+    const { page, close, seen } = await rushDown(width, height);
+    const last = await page.evaluate(async () => (await (await fetch('/ride/manifest.json')).json()).sets[innerWidth < innerHeight ? 'tall' : 'wide'].count - 1);
+    const behind = [...new Set(seen.filter(({ map }) => map).map(({ ride }) => ride))];
+    assert.ok(behind.length, `the map was seen at ${width} px`);
+    assert.ok(Math.min(...behind) > last * 0.93, `pictures ${behind} of ${last} at ${width} px`);
+    await close();
+  }
+});
+
+test('whoever arrives fast at the last screen sees no empty page and can write at once', async () => {
+  // The first pictures of the scene are only mist, up to number 95 and 52.
+  for (const [width, height, mist] of [[1920, 935, 95], [390, 844, 52]]) {
+    const { page, close, seen } = await rushDown(width, height);
+    const arrived = seen.filter(({ there }) => there);
+    const empty = arrived.filter(({ about, scene, picture }) => Math.max(about * (1 - scene), picture > mist ? scene : 0) < 0.08).length;
+    assert.equal(empty, 0, `${empty} of ${arrived.length} pictures of the browser are empty at ${width} px`);
+    const wait = arrived.find(({ lit }) => lit).now - arrived[0].now;
+    // About 0.9 seconds on a normal computer. The servers of GitHub are slower.
+    assert.ok(wait < 2000, `${Math.round(wait)} ms until the screen is there at ${width} px`);
+    await page.locator('.contact textarea').fill('Hello');
+    await close();
+  }
+});
 test('on the way to the last screen the page stays as wide as the phone', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await keepMailInside(context);

@@ -42,7 +42,7 @@ export function passing(position, stops, count) {
 // The camera has weight: it starts softly, rides with a steady pace and comes to rest softly.
 // Whoever scrolls farther than `far` is not kept waiting.
 export function startCamera(pace, far = Infinity) {
-  const camera = { at: 0, speed: 0 };
+  const camera = { at: 0, speed: 0, pace };
   camera.jump = goal => { camera.at = goal; camera.speed = 0; };
   // Answers whether it still moves. Seconds is the time since the last step.
   // In a hurry it follows closely.
@@ -52,7 +52,7 @@ export function startCamera(pace, far = Infinity) {
       camera.jump(goal);
       return false;
     }
-    const most = hurry ? Infinity : pace + Math.max(0, Math.abs(way) - far) * 1.6;
+    const most = hurry ? Infinity : camera.pace + Math.max(0, Math.abs(way) - far) * 1.6;
     const [pull, grip] = hurry ? [15, 60] : [3.6, 14.4]; // grip is four times pull: the quickest way to come to rest without swinging past
     for (let left = seconds; left > 0; left -= 0.008) { // small steps, so that it is the same on every screen
       const step = Math.min(left, 0.008);

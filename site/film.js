@@ -1,7 +1,10 @@
 // Hands out the rendered pictures of a way, forwards, backwards and after a jump.
 // They come as short pieces of video that are decoded here. Browsers that can't do that get every tenth picture as a file.
+import { fileOf } from './scene.js';
+
 const pieceLength = 12; // like in ride/film.py. The first picture of a piece can be decoded without the ones before it
 const order = Array.from({ length: 36 }, (_, i) => (i % 9 === 6 ? -(i + 3) / 9 : i - Math.floor((i + 3) / 9))); // of the pieces around the camera: 0 to 5, one behind, 6 to 13, one behind ...
+const hasty = 400; // pictures a second, faster than the eye can follow
 const patience = 2000; // milliseconds after the first picture: whoever leaves before gets only the beginning
 const kinds = { av1: 'av01.0.08M.10', h264: 'avc1.640028' };
 
@@ -19,13 +22,29 @@ export function openFilm(name, set, kind, signal, changed, poster) {
   let source = kind ? videoOf(name, set, kind, signal, changed, arrived, patient, () => { source = pictures(); changed(); }) : pictures();
   const last = set.count - 1;
   let shown = -1;
+  // The last picture stands alone as well. It is small and loaded early, so nobody has to wait for it at the end of the way.
+  let end = null;
+  let ending = false;
+  signal.addEventListener('abort', () => end?.close());
   const film = {
     patient, // the first view is complete, and there is time for more
     // Where the camera is, as a number of the picture, and how many pictures it passes in a second.
     want: (at, speed) => source.want(at, speed),
     // Gives the memory back while the camera is somewhere else.
     rest: () => source.rest(),
-    get: n => source.have.get(n),
+    get: n => source.have.get(n) ?? (n === last ? end : null),
+    finish() {
+      if (ending) return;
+      ending = true;
+      fetch(fileOf(name, last), { signal })
+        .then(answer => (answer.ok ? answer.blob() : Promise.reject(new Error(answer.status))))
+        .then(file => createImageBitmap(file))
+        .then(picture => { if (signal.aborted) return picture.close(); end = picture; changed(); })
+        .catch(() => { ending = false; });
+    },
+    // The files of the whole way, before the camera gets there. Nothing is decoded yet.
+    load: () => source.load(),
+    complete: () => source.complete(),
     // While the right picture is being decoded: the nearest one on the way there, never one behind it. Otherwise the ride would jump ahead and back.
     nearest(at) {
       const find = (from, to) => {
@@ -157,6 +176,13 @@ function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
     arrived();
     return { data };
   }, changed);
+  const lastPiece = Math.floor((set.count - 1) / pieceLength);
+  const lead = () => (Math.abs(speed) > hasty ? speed * 0.15 : 0); // where the camera will be when a picture that is asked for now is ready
+  const ask = (place, reach) => {
+    const here = Math.floor(Math.min(set.count - 1, Math.max(0, place)) / pieceLength);
+    const ahead = speed < 0 ? -1 : 1;
+    pieces.ask(order.slice(0, reach).map(i => here + i * ahead).filter(piece => piece >= 0 && piece <= lastPiece && !pieces.files.has(piece)));
+  };
   const open = piece => {
     const file = pieces.files.get(piece);
     if (file && !file.parts) {
@@ -180,7 +206,7 @@ function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
         const n = frame.timestamp;
         pending.delete(n);
         faults = 0;
-        if (signal.aborted || Math.abs(n - at) > room) return frame.close();
+        if (signal.aborted || Math.abs(n - at) > room + Math.abs(lead()) * 1.5) return frame.close();
         // A copy, because the decoder has only a few places for pictures and waits until they are free again.
         createImageBitmap(frame).then(picture => {
           have.get(n)?.close();
@@ -237,9 +263,8 @@ function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
     const here = Math.min(set.count - 1, Math.max(0, Math.round(at)));
     const ahead = speed < 0 ? -1 : 1;
     // Faster than the eye can follow, only the pictures that stand alone are shown.
-    const fast = Math.abs(speed) > 400;
-    const list = fast
-      ? [0, 1, 2].map(i => (Math.round(here / pieceLength) + i * ahead) * pieceLength)
+    const list = lead()
+      ? [0, 1, 2].map(i => (Math.round((at + lead()) / pieceLength) + i * ahead) * pieceLength)
       : [...Array.from({ length: Math.round(room * 0.6) }, (_, i) => here + i * ahead), here - ahead, here - 2 * ahead];
     for (const n of list) {
       if (n < 0 || n >= set.count || have.has(n) || pending.has(n)) continue;
@@ -254,15 +279,16 @@ function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
     want(place, pace) {
       at = place;
       speed = pace;
-      const here = Math.floor(Math.max(0, at) / pieceLength);
-      const last = Math.floor((set.count - 1) / pieceLength);
-      const ahead = speed < 0 ? -1 : 1;
       moved ||= place > 0.5;
       // The way to the next stop, and a little behind.
-      const reach = moved ? order.length : patient() ? 10 : 1;
-      pieces.ask(order.slice(0, reach).map(i => here + i * ahead).filter(piece => piece >= 0 && piece <= last && !pieces.files.has(piece)));
+      ask(at + lead(), moved ? order.length : patient() ? 10 : 1);
       decode();
     },
+    load() {
+      moved = true;
+      ask(at, order.length);
+    },
+    complete: () => [...pieces.files.values()].filter(Boolean).length > lastPiece,
   };
 }
 
@@ -276,7 +302,11 @@ function filesOf(name, set, signal, changed, arrived, patient) {
   return {
     have,
     rest() { for (const picture of have.values()) picture.close(); have.clear(); },
-    want(at) {
+    load() {
+      moved = true;
+      files.ask(numbers.filter(n => !files.files.has(n)));
+    },
+    complete: () => numbers.every(n => files.files.get(n)),    want(at) {
       const near = [...numbers].sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
       moved ||= at > 0.5;
       files.ask(near.slice(0, moved ? 40 : patient() ? 15 : 5).filter(n => !files.files.has(n)));
