@@ -28,6 +28,7 @@ function drawRoad(map) {
   map.prepend(svg, rider);
   const about = map.querySelector('.about');
   const screens = [...map.querySelectorAll('.screen')];
+  const sites = [...map.querySelectorAll('.sites .stop')];
   let points = [];
 
   // The road goes through the gaps that the page leaves between a picture and its text.
@@ -49,7 +50,7 @@ function drawRoad(map) {
     const rows = [
       ...(narrow ? [{ x: side, top: topOf('.tools h2'), bottom: topOf('.tools h2') }] : []),
       ...[...map.querySelectorAll('.tools .stop')].map(stop => gap(stop, stop.children[0], stop.children[1])),
-      ...pairs([...map.querySelectorAll('.sites .stop')]).map(([a, b]) => ({ ...gap(a, a, b), bottom: (b ?? a).getBoundingClientRect().bottom - home.top })),
+      { ...gap(sites[0], sites[0], sites[1]), bottom: sites.at(-1).getBoundingClientRect().bottom - home.top }, // two columns, one gap for all
       gap(map.querySelector('.small ul'), map.querySelector('.small h3'), map.querySelector('.small[data-staged] .screen')),
       ...work,
       { ...gap(about.children[0], about.children[0], about.children[1]), bottom: home.height },
@@ -100,8 +101,6 @@ function drawRoad(map) {
   addEventListener('scroll', () => { waiting ||= requestAnimationFrame(follow); }, { passive: true });
   return measure;
 }
-
-const pairs = items => items.flatMap((item, i) => (i % 2 ? [] : [[item, items[i + 1]]]));
 
 // With a mouse and enough room the small things share one screen. It shows the one that has the focus,
 // was pointed at last or has come to the middle of the window.
