@@ -180,7 +180,7 @@ export function ride(night, manifest, articles, view, kind) {
     bar.toggleAttribute('data-gone', position > end - 0.5 || (view === 'tall' && gone < 1));
     if (moves) update();
     // The recording starts when the camera has arrived. The browser needs a moment to start a video, and during the glide everybody would see that.
-    const near = stops.findIndex((n, i) => !travel.on && goal === n && Math.abs(at - n) < (current === i ? leg * 0.1 : 0.6));
+    const near = stops.findIndex((n, i) => !travel.on && goal === n && Math.abs(at - n) < (current === i ? leg * 0.1 : 1.2));
     if (near !== current) {
       current = near;
       signs.forEach(({ link, show }, i) => {

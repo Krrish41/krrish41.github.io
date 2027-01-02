@@ -1,6 +1,7 @@
 // Hands out the rendered pictures of a way, forwards, backwards and after a jump.
-// They come as short pieces of video that are decoded here. Browsers that can't do that get every fifth picture as a file.
+// They come as short pieces of video that are decoded here. Browsers that can't do that get every tenth picture as a file.
 const pieceLength = 12; // like in ride/film.py. The first picture of a piece can be decoded without the ones before it
+const order = Array.from({ length: 36 }, (_, i) => (i % 9 === 6 ? -(i + 3) / 9 : i - Math.floor((i + 3) / 9))); // of the pieces around the camera: 0 to 5, one behind, 6 to 13, one behind ...
 const patience = 2000; // milliseconds after the first picture: whoever leaves before gets only the beginning
 const kinds = { av1: 'av01.0.08M.10', h264: 'avc1.640028' };
 
@@ -143,7 +144,7 @@ function loader(signal, parallel, address, arrived, changed) {
 function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
   const have = new Map();
   const pending = new Set();
-  const room = set.width > set.height ? 22 : 18; // decoded pictures that are kept
+  const room = set.width > set.height ? 32 : 28; // decoded pictures that are kept
   let at = 0;
   let speed = 0;
   let decoder = null;
@@ -236,7 +237,7 @@ function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
     const here = Math.min(set.count - 1, Math.max(0, Math.round(at)));
     const ahead = speed < 0 ? -1 : 1;
     // Faster than the eye can follow, only the pictures that stand alone are shown.
-    const fast = Math.abs(speed) > 260;
+    const fast = Math.abs(speed) > 400;
     const list = fast
       ? [0, 1, 2].map(i => (Math.round(here / pieceLength) + i * ahead) * pieceLength)
       : [...Array.from({ length: Math.round(room * 0.6) }, (_, i) => here + i * ahead), here - ahead, here - 2 * ahead];
@@ -258,8 +259,8 @@ function videoOf(name, set, kind, signal, changed, arrived, patient, giveUp) {
       const ahead = speed < 0 ? -1 : 1;
       moved ||= place > 0.5;
       // The way to the next stop, and a little behind.
-      const reach = moved ? 20 : patient() ? 6 : 1;
-      pieces.ask([0, 1, 2, 3, 4, 5, -1, 6, 7, 8, -2, 9, 10, 11, 12, 13, 14, 15, 16, 17].slice(0, reach).map(i => here + i * ahead).filter(piece => piece >= 0 && piece <= last && !pieces.files.has(piece)));
+      const reach = moved ? order.length : patient() ? 10 : 1;
+      pieces.ask(order.slice(0, reach).map(i => here + i * ahead).filter(piece => piece >= 0 && piece <= last && !pieces.files.has(piece)));
       decode();
     },
   };

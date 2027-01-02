@@ -5,7 +5,7 @@ python encode.py --out ../site/ride wide=<folder> [tall=<folder> contact-wide=<f
 Each folder is the --out of scene.py. Only the named ways are written, the others stay as they are.
 With --every 2 the film has only every second picture, and the stops.
 The first picture of the ride is there in two sizes, because the page shows it before everything else.
-The film is for the ride, see film.py. Every fifth picture is there as a file as well, for browsers that can't decode the film.
+The film is for the ride, see film.py. Every tenth picture is there as a file as well, for browsers that can't decode the film.
 Where the camera stands, a single picture with more detail takes over. It comes from a folder beside <folder> named still-<name>, if there is one.
 """
 import argparse
@@ -23,7 +23,7 @@ from film import write_film
 from route import SHOTS, SIGNS, Route, smooth
 
 PAGE = np.array((0xDF, 0xE8, 0xF6)) * 257.0
-QUALITY = {"av1": 30, "h264": 22}
+QUALITY = {"av1": 36, "h264": 25}  # only in motion, where each picture is there for a hundredth of a second. At rest the stills take over
 
 
 def size_from(file):
@@ -84,7 +84,7 @@ def helper(file, target):
 def pack(name, frames, size, corners, stops, change, out, stills, helpers):
     """Change: gets a row and its number and gives back the row as the page shows it.
     Stills: for each frame the file of a larger picture, which is there only where the camera rests. Helpers: the same for the moving grass."""
-    singles = sorted({*range(0, len(corners), 5), *stops, len(corners) - 1})
+    singles = sorted({*range(0, len(corners), 10), *stops, len(corners) - 1})
     rests = [0, *stops] if stops else [len(corners) - 1]
     target = out / name
     target.mkdir(parents=True, exist_ok=True)

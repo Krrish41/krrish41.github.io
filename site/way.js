@@ -48,7 +48,7 @@ export function startCamera(pace, far = Infinity) {
   // In a hurry it follows closely.
   camera.step = (goal, seconds, hurry) => {
     const way = goal - camera.at;
-    if (seconds > 0.5 || (Math.abs(way) < 0.02 && Math.abs(camera.speed) < 1)) { // the window was covered, or it is there
+    if (seconds > 0.5 || (Math.abs(way) < 0.04 && Math.abs(camera.speed) < 2)) { // the window was covered, or it is there
       camera.jump(goal);
       return false;
     }

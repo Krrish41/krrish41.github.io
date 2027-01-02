@@ -8,7 +8,7 @@ My portfolio: https://krrish41.github.io/. You ride along a wet road at night, a
 
 The pages are plain HTML and CSS with a few small scripts, no framework and nothing from other servers.
 
-- **The ride** is a row of pictures, rendered before in Blender. They come as short pieces of video, and the page decodes them itself (WebCodecs), so it can show any picture at any time, also backwards. Browsers without that get every fifth picture as a file. How the road is made stands in [ride/README.md](ride/README.md).
+- **The ride** is a row of pictures, rendered before in Blender. They come as short pieces of video, and the page decodes them itself (WebCodecs), so it can show any picture at any time, also backwards. Browsers without that get every tenth picture as a file. How the road is made stands in [ride/README.md](ride/README.md).
 - **The camera** has its own way of following the scroll bar, which works as always. Nearly half of the way to a project it moves only as far as the visitor scrolls. Then it rides on alone to the screen and stays there, and more scrolling lets it go (`site/way.js`). The way back works the same. Each recording is a normal `<video>` that is bent onto its screen. A click on a screen that is still far away is the quick way there.
 - **The last screen** is a real form, bent in the same way. What you write opens in your mail program, the page sends nothing itself.
 - **The lamp** follows the mouse or the finger. It is drawn over the picture on a canvas and also lights the name in the sky.
